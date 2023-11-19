@@ -22,9 +22,9 @@
 #include <fmt/core.h>
 #include <fstream>
 #include <iostream>
+#include <string>
 #include <unordered_set>
 #include <vector>
-#include <string>
 
 struct Dependency
 {
@@ -78,10 +78,10 @@ to_lower(std::string source)
   return source;
 }
 
-std::unordered_set<std::string>
+std::vector<std::string>
 import_filter()
 {
-  std::unordered_set<std::string> result;
+  std::vector<std::string> result;
   std::ifstream fin("filter.ini");
   if (fin) {
     std::string line;
@@ -90,7 +90,7 @@ import_filter()
       if (line.empty() || line[0] == '#') {
         continue;
       }
-      result.insert(to_lower(line));
+      result.push_back(to_lower(line));
     }
   }
   return result;
