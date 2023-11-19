@@ -50,11 +50,12 @@ find_pom_files(const std::string& input_directory)
 {
   std::vector<std::string> pom_files;
   for (const auto& entry :
-       std::filesystem::directory_iterator(input_directory)) {
-    if (entry.path().filename() == "pom.xml") {
+       std::filesystem::recursive_directory_iterator(input_directory)) {
+    if (entry.is_regular_file() && entry.path().filename() == "pom.xml") {
       pom_files.push_back(entry.path().string());
     }
   }
+
   return pom_files;
 }
 
@@ -63,6 +64,10 @@ extract_dependencies(const std::string& file_path)
 {
   Dep_Vec dependencies;
   pugi::xml_document doc;
+
+  if (!std::filesystem::exists(file_path))
+      return dependencies;
+
   if (doc.load_file(file_path.c_str())) {
     for (pugi::xml_node dependency :
          doc.child("project").child("dependencies").children("dependency")) {
@@ -73,6 +78,8 @@ extract_dependencies(const std::string& file_path)
       dependencies.push_back(dep);
     }
   }
+
+  print_dependencies(dependencies);
   return dependencies;
 }
 
