@@ -25,36 +25,8 @@
 #include <string>
 #include <unordered_set>
 #include <vector>
+#include "dep_types.h"
 
-struct Dependency
-{
-  std::string group_id;
-  std::string artifact_id;
-  // std::string version;
-
-  const std::string to_string() const
-  {
-    return fmt::format("Group ID: {}, Artifact ID: {}", group_id, artifact_id);
-  }
-};
-
-const void
-print_dependency(const Dependency& dependency)
-{
-  fmt::memory_buffer out;
-  fmt::format_to(out, "{\n}\n", dependency.to_string());
-  fmt::print("{}", out.data());
-}
-
-void
-print_dependencies(const std::vector<Dependency>& dependencies)
-{
-  fmt::memory_buffer out;
-  for (const auto& dep : dependencies) {
-    fmt::format_to(out, "{}\n", dep.to_string());
-  }
-  fmt::print("{}", out.data());
-}
 
 std::string
 to_upper(std::string source)
