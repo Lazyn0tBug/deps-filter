@@ -19,29 +19,17 @@
 #include "dep_types.h"
 #include "dependency.h"
 #include "pugixml.hpp"
-#include "quill/Quill.h"
+// #include "quill/Quill.h"
 #include "utils.h"
 
 #include <boost/program_options.hpp>
 #include <rapidcsv.h>
-#include <spdlog/spdlog.h>
 #include <xlnt/xlnt.hpp>
 
 // static quill::Handler handler;
 
 int main(int argc, char* argv[])
 {
-    // quill::Config cfg;
-    //   cfg.enable_console_colours = true;
-    //   quill::configure(cfg);
-    // // Start the logging backend thread
-    //   quill::start();
-
-    //   quill::Logger* logger = quill::get_logger();
-
-    //   // Change the LogLevel to print everything
-    //   logger->set_log_level(quill::LogLevel::TraceL3);
-
     namespace po             = boost::program_options;
     namespace fs             = std::filesystem;
     std::string current_path = fs::current_path().generic_string();
@@ -86,19 +74,22 @@ int main(int argc, char* argv[])
                                 extracted_deps.end());
     }
 
+    logger->info("there are {} dependencies", all_dependencies.size());
+
     std::sort(all_dependencies.begin(), all_dependencies.end());
     all_dependencies.erase(
         std::unique(all_dependencies.begin(), all_dependencies.end()),
         all_dependencies.end());
-    // all_dependencies.erase(std::unique(all_dependencies.begin(), all_dependencies.end(), eq_dependency), all_dependencies.end());
-    // LOG_INFO(logger, "print all dependencies");
-    // print_dependencies(all_dependencies);
+
+    logger->info("there are {} dependencies after unique",
+                 all_dependencies.size());
+
     Filter_Vec filter_list = import_filter();  // Add your blacklist items here
     std::vector< Dep_Vec > filtered_dependencies_vec =
         filter_dependencies(all_dependencies, filter_list);
     // LOG_INFO(logger, "print filtered dependencies");
     std::cout << std::endl;
-    print_dependencies(filtered_dependencies_vec.at(0));
+    // print_dependencies(filtered_dependencies_vec.at(0));
     export_file(filtered_dependencies_vec, input_directory, "xlsx");
 
     return 0;

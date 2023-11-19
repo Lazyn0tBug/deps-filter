@@ -19,10 +19,18 @@
 #ifndef DEP_TYPES_INC
 #define DEP_TYPES_INC
 
+#include "spdlog/sinks/stdout_color_sinks.h"
+
 #include <fmt/core.h>
 #include <span>
+#include <spdlog/spdlog.h>
 #include <string>
 #include <vector>
+
+extern std::shared_ptr< spdlog::logger > logger =
+    spdlog::stdout_color_mt("mylogger");
+
+#define QUILL_ROOT_LOGGER_ONLY
 
 struct Dependency
 {

@@ -57,6 +57,7 @@ std::vector< std::string > find_pom_files(const std::string& input_directory)
         }
     }
 
+    logger->info("there are {} pom files", pom_files.size());
     return pom_files;
 }
 
@@ -108,6 +109,8 @@ std::vector< Dep_Vec > filter_dependencies(
     std::vector< Dep_Vec > result;
     result.emplace_back(new_deps);
     result.emplace_back(allowed_deps);
+    logger->info("there are {} new dependencies and {} allowed dependencies",
+                 new_deps.size(), allowed_deps.size());
     return result;
 }
 

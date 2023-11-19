@@ -61,7 +61,7 @@ add_executable(quill_log ${SRC_DIR}/quill_log.cpp)
 target_include_directories(deps_filter PRIVATE ${RAPIDCSV_INCLUDE_DIRS} ${Boost_INCLUDE_DIRS})
 target_link_libraries(deps_filter PRIVATE xlnt::xlnt)
 target_link_libraries(deps_filter PRIVATE pugixml::shared pugixml::pugixml)
-target_link_libraries(deps_filter PRIVATE quill::quill)
+target_link_libraries(deps_filter PRIVATE spdlog::spdlog_header_only)
 target_link_libraries(deps_filter PRIVATE Boost::boost Boost::program_options)
 target_link_libraries(deps_filter PRIVATE fmt::fmt-header-only)
 
