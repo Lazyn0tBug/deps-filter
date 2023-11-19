@@ -22,6 +22,7 @@
 #include <vector>
 #include <fmt/core.h>
 #include <string>
+#include <span>
 
 struct Dependency
 {
@@ -37,6 +38,6 @@ struct Dependency
 
 using Dep_Vec = std::vector<Dependency>;
 using Filter_Vec = std::vector<std::string>;
-using SheetData_Vec = std::vector<std::vector<std::string>>;
+using SheetData_Vec = std::vector<Filter_Vec>;
 
 #endif   /* ----- #ifndef DEP_TYPES_INC  ----- */

@@ -28,22 +28,6 @@
 
 // static quill::Handler handler;
 
-// std::unordered_set<std::tuple<std::string, std::string, std::string>>
-// read_filter_list(const std::string& file_path) {
-//     std::unordered_set<std::tuple<std::string, std::string, std::string>>
-//     filter_set; xlnt::workbook wb; wb.load(file_path); auto ws =
-//     wb.active_sheet();
-
-//     for (auto row : ws.rows(false)) {
-//         std::string group_id = row[0].to_string();
-//         std::string artifact_id = row[1].to_string();
-//         std::string version = row[2].to_string();
-//         filter_set.insert(std::make_tuple(group_id, artifact_id, version));
-//     }
-
-//     return filter_set;
-// }
-
 int
 main(int argc, char* argv[])
 {
@@ -102,8 +86,7 @@ main(int argc, char* argv[])
   }
   // LOG_INFO(logger, "print all dependencies");
   // print_dependencies(all_dependencies);
-  Filter_Vec filter_list =
-    import_filter(); // Add your blacklist items here
+  Filter_Vec filter_list = import_filter(); // Add your blacklist items here
   std::vector<Dep_Vec> filtered_dependencies_vec =
     filter_dependencies(all_dependencies, filter_list);
   // LOG_INFO(logger, "print filtered dependencies");
