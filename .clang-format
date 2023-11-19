@@ -1,0 +1,114 @@
+BasedOnStyle: Google
+IndentWidth: 4
+---
+Language: Cpp
+# Force pointers to the type for C++.
+DerivePointerAlignment: true
+PointerAlignment: Right
+AlignAfterOpenBracket: Align 
+#AlignConsecutiveAssignments: AcrossEmptyLinesAndComments
+#AlignConsecutiveBitFields: AcrossEmptyLinesAndComments
+#AlignConsecutiveDeclarations: AcrossEmptyLinesAndComments 
+#AlignConsecutiveMacros: AcrossEmptyLinesAndComments
+AlignConsecutiveAssignments: true
+AlignConsecutiveBitFields: true
+AlignConsecutiveDeclarations: true
+AlignConsecutiveMacros: true
+AlignTrailingComments: true
+AlignEscapedNewlines: Left
+AlignOperands: true 
+AlignArrayOfStructures: Right
+
+AllowAllArgumentsOnNextLine: false
+AllowAllConstructorInitializersOnNextLine: false
+AllowShortBlocksOnASingleLine: Empty
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortEnumsOnASingleLine: false
+AllowShortLoopsOnASingleLine: false
+AllowShortLambdasOnASingleLine: Empty
+AllowAllParametersOfDeclarationOnNextLine: true
+AlwaysBreakBeforeMultilineStrings: false
+AlwaysBreakTemplateDeclarations: Yes
+
+BreakBeforeConceptDeclarations: Always
+RequiresClausePosition: OwnLine
+IndentAccessModifiers: true
+SeparateDefinitionBlocks: Always
+
+
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterCaseLabel: true
+  AfterControlStatement: Always
+  AfterClass: true
+  AfterEnum: true
+  AfterFunction: true
+  AfterNamespace: true
+  AfterStruct: true
+  AfterUnion: true
+  AfterExternBlock: true 
+  SplitEmptyFunction: false
+  BeforeCatch: false
+  BeforeElse: false
+  BeforeLambdaBody: true
+  BeforeWhile: false
+
+#BreakBeforeConceptDeclarations: true
+BreakBeforeTernaryOperators: true
+BreakConstructorInitializers: BeforeComma
+BreakInheritanceList: BeforeComma
+BreakStringLiterals: true
+
+Cpp11BracedListStyle: true
+SpaceBeforeCpp11BracedList: true
+Standard: c++20
+ForEachMacros: ['BOOST_FOREACH', 'FOREACH']
+StatementMacros: ['Q_UNUSED', 'Q_OBJECT']
+#StatementAttributeLikeMacros: [emit]
+
+SortUsingDeclarations: true
+IndentPPDirectives: AfterHash
+PPIndentWidth: 4
+IndentRequiresClause: true
+IndentWrappedFunctionNames: true
+SortIncludes: true
+IncludeBlocks: Regroup
+
+IncludeCategories:
+  - Regex:           '^"(llvm|llvm-c|clang|clang-c)/'
+    Priority:        2
+  - Regex:           '^(<|"(gtest|gmock|isl|json)/)'
+    Priority:        3
+  - Regex:           '<[[:alnum:].]+>'
+    Priority:        4
+  - Regex:           '.*'
+    Priority:        1
+ReflowComments: false
+SpaceAfterCStyleCast: true
+MaxEmptyLinesToKeep: 1
+ObjCSpaceAfterProperty: true
+ObjCBlockIndentWidth: 4
+SpacesInAngles: true
+SpacesInSquareBrackets: false
+SpacesInParentheses : false
+SpaceBeforeAssignmentOperators: true
+SpacesInContainerLiterals: true
+KeepEmptyLinesAtTheStartOfBlocks: false
+TabWidth: 4
+UseTab: Never
+---
+Language: JavaScript
+# Use 100 columns for JS.
+ColumnLimit: 100
+---
+Language: Proto
+# Don't format .proto files.
+DisableFormat: true
+---
+Language: CSharp
+# Use 100 columns for C#.
+ColumnLimit: 100
+
+

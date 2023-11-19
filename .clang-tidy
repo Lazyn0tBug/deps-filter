@@ -1,0 +1,7 @@
+Checks:          'abseil-*,boost-*,bugprone-*,concurrency-*,cppcoreguidelines-*,modernize-*,performance-*,portability-*,openmp-*,readability-*'
+WarningsAsErrors: ''
+HeaderFilterRegex: ''
+AnalyzeTemporaryDtors: false
+FormatStyle:         none
+InheritParentConfig: true
+User:            fuzongbo
