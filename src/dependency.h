@@ -16,8 +16,12 @@
  * =====================================================================================
  */
 
+#ifndef DEPENDENCY_INC
+#define DEPENDENCY_INC
+
 #include "dep_types.h"
 #include "pugixml.hpp"
+#include "utils.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -78,8 +82,8 @@ Dep_Vec extract_dependencies(const std::string& file_path)
          doc.child("project").child("dependencies").children("dependency"))
     {
         Dependency dep;
-        dep.group_id    = dependency.child_value("groupId");
-        dep.artifact_id = dependency.child_value("artifactId");
+        dep.group_id    = to_lower(dependency.child_value("groupId"));
+        dep.artifact_id = to_lower(dependency.child_value("artifactId"));
         // dep.version = dependency.child_value("version");
         dependencies.push_back(dep);
     }
@@ -89,38 +93,37 @@ Dep_Vec extract_dependencies(const std::string& file_path)
     return dependencies;
 }
 
-std::vector< Dep_Vec > filter_dependencies(
+std::pair< Dep_Vec, Dep_Vec > filter_dependencies(
     const Dep_Vec&                    all_dependencies,
-    const std::vector< std::string >& deps_list)
+    const std::vector< std::string >& filter_list_vec)
 {
     Dep_Vec new_deps, allowed_deps;
     std::partition_copy(
         all_dependencies.begin(), all_dependencies.end(),
         std::back_inserter(new_deps), std::back_inserter(allowed_deps),
-        [&deps_list](const Dependency& dep)
+        [&filter_list_vec](const Dependency& dep)
         {
-            return !std::any_of(deps_list.begin(), deps_list.end(),
-                                [&dep](const std::string& filter_dep)
+            // eg: dep is spring-boot-xxx ,filter_list is spring-admin-yi
+            return !std::any_of(filter_list_vec.begin(), filter_list_vec.end(),
+                                [&dep](const std::string& filter_dep_str)
                                 {
-                                    return dep.artifact_id.find(filter_dep) !=
-                                           std::string::npos;
+                                    return compare_artifact(dep.artifact_id,
+                                                            filter_dep_str);
                                 });
         });
-    std::vector< Dep_Vec > result;
-    result.emplace_back(new_deps);
-    result.emplace_back(allowed_deps);
+    auto result = std::make_pair(new_deps, allowed_deps);
     logger->info("there are {} new dependencies and {} allowed dependencies",
                  new_deps.size(), allowed_deps.size());
     return result;
 }
 
-void export_file(const std::vector< Dep_Vec >& dep_vecs,
-                 const std::string&            directory,
-                 const std::string&            format = "xlsx")
+void export_file(const std::pair< Dep_Vec, Dep_Vec >& dep_vecs,
+                 const std::string&                   directory,
+                 const std::string&                   format = "xlsx")
 {
     std::string dest_filename   = directory + "/dependencies." + format;
-    Dep_Vec     new_dep_vec     = dep_vecs.at(0);
-    Dep_Vec     allowed_dep_vec = dep_vecs.at(1);
+    Dep_Vec     new_dep_vec     = dep_vecs.first;
+    Dep_Vec     allowed_dep_vec = dep_vecs.second;
     if (format == "csv")
     {
         std::cout << "csv export is not finished. \n Please wait." << std::endl;
@@ -132,9 +135,11 @@ void export_file(const std::vector< Dep_Vec >& dep_vecs,
     } else if (format == "xlsx")
     {
         SheetData_Vec              new_dep_data, allowed_dep_data;
-        std::vector< std::string > banner = {"group_id", "artifact_id"};
-        new_dep_data.push_back(banner);
-        allowed_dep_data.push_back(banner);
+        std::vector< std::string > new_banner     = {"group_id", "artifact_id",
+                                                     "符合性说明", "检查结果"};
+        std::vector< std::string > allowed_banner = {"group_id", "artifact_id"};
+        new_dep_data.push_back(new_banner);
+        allowed_dep_data.push_back(allowed_banner);
 
         for (auto& dependency : new_dep_vec)
         {
@@ -189,3 +194,4 @@ void export_file(const std::vector< Dep_Vec >& dep_vecs,
         throw std::invalid_argument("Unsupported file format");
     }
 }
+#endif /* ----- #ifndef DEPENDENCY_INC  ----- */

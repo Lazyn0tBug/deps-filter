@@ -70,8 +70,10 @@ int main(int argc, char* argv[])
     for (const auto& file : pom_files)
     {
         Dep_Vec extracted_deps = extract_dependencies(file);
-        all_dependencies.insert(all_dependencies.end(), extracted_deps.begin(),
-                                extracted_deps.end());
+        std::copy(extracted_deps.begin(), extracted_deps.end(),
+                  std::back_inserter(all_dependencies));
+        logger->debug("insert {} items from pom file to dependencies",
+                      extracted_deps.size());
     }
 
     logger->info("there are {} dependencies", all_dependencies.size());
@@ -84,9 +86,10 @@ int main(int argc, char* argv[])
     logger->info("there are {} dependencies after unique",
                  all_dependencies.size());
 
-    Filter_Vec filter_list = import_filter();  // Add your blacklist items here
-    std::vector< Dep_Vec > filtered_dependencies_vec =
-        filter_dependencies(all_dependencies, filter_list);
+    // Add your blacklist items here
+    Filter_Vec                    filter_list_vec = import_filter();
+    std::pair< Dep_Vec, Dep_Vec > filtered_dependencies_vec =
+        filter_dependencies(all_dependencies, filter_list_vec);
     // LOG_INFO(logger, "print filtered dependencies");
     std::cout << std::endl;
     // print_dependencies(filtered_dependencies_vec.at(0));

@@ -16,6 +16,9 @@
  * =====================================================================================
  */
 
+#ifndef UTILS_INC
+#define UTILS_INC
+
 #include "dep_types.h"
 
 #include <algorithm>
@@ -24,9 +27,12 @@
 #include <fmt/core.h>
 #include <fstream>
 #include <iostream>
+#include <set>
 #include <string>
 #include <unordered_set>
 #include <vector>
+
+typedef boost::tokenizer< boost::char_separator< char > > tokenizer;
 
 std::string to_upper(std::string source)
 {
@@ -70,3 +76,38 @@ std::vector< std::string > import_filter()
     }
     return result;
 }
+
+/* 
+ * ===  FUNCTION  ======================================================================
+ *         Name:  extract_seq
+ *  Description:  
+ * =====================================================================================
+ */
+std::set< std::string > extract_seq(const std::string& deps)
+{
+    std::set< std::string > seq_vec;
+    boost::split(seq_vec, deps, boost::is_any_of("-"));
+    return seq_vec;
+}
+
+/* 
+ * ===  FUNCTION  ======================================================================
+ *         Name:  compare_artifact
+ *  Description:  
+ * =====================================================================================
+ */
+bool compare_artifact(const std::string& deps, const std::string& filter)
+{
+    bool                       result              = false;
+    std::set< std::string >    deps_artifact_set   = extract_seq(deps);
+    std::set< std::string >    filter_artifact_set = extract_seq(filter);
+    std::vector< std::string > v_intersection;
+
+    std::set_intersection(deps_artifact_set.begin(), deps_artifact_set.end(),
+                          filter_artifact_set.begin(),
+                          filter_artifact_set.end(),
+                          std::back_inserter(v_intersection));
+    return !v_intersection.empty();
+}
+
+#endif /* ----- #ifndef UTILS_INC  ----- */
