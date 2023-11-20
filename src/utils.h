@@ -98,7 +98,6 @@ std::set< std::string > extract_seq(const std::string& deps)
  */
 bool compare_artifact(const std::string& deps, const std::string& filter)
 {
-    bool                       result              = false;
     std::set< std::string >    deps_artifact_set   = extract_seq(deps);
     std::set< std::string >    filter_artifact_set = extract_seq(filter);
     std::vector< std::string > v_intersection;

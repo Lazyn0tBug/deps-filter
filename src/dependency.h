@@ -70,13 +70,9 @@ Dep_Vec extract_dependencies(const std::string& file_path)
     Dep_Vec            dependencies;
     pugi::xml_document doc;
 
-    if (!std::filesystem::exists(file_path))
+    if (!std::filesystem::exists(file_path) ||
+        !doc.load_file(file_path.c_str()))
         return dependencies;
-
-    if (!doc.load_file(file_path.c_str()))
-    {
-        return dependencies;
-    }
 
     for (pugi::xml_node dependency :
          doc.child("project").child("dependencies").children("dependency"))
