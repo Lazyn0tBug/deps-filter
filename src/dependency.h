@@ -55,8 +55,12 @@ std::vector< std::string > find_pom_files(const std::string& input_directory)
     for (const auto& entry :
          std::filesystem::recursive_directory_iterator(input_directory))
     {
-        logger->debug("file name is {}, extension is {}", entry.path().filename().generic_string(), entry.path().extension().generic_string());
-        if (entry.is_regular_file() && entry.path().extension() == ".xml" && entry.path().filename().generic_string().find("pom") != std::string::npos )
+        logger->debug("file name is {}, extension is {}",
+                      entry.path().filename().generic_string(),
+                      entry.path().extension().generic_string());
+        if (entry.is_regular_file() && entry.path().extension() == ".xml" &&
+            entry.path().filename().generic_string().find("pom") !=
+                std::string::npos)
         {
             pom_files.push_back(entry.path().string());
         }
@@ -86,10 +90,13 @@ Dep_Vec extract_dependencies(const std::string& file_path)
         // dep.version = dependency.child_value("version");
         dependencies.push_back(dep);
     }
-    logger->info("extract {} dependencies from dependency node", dependencies.size());
+    logger->info("extract {} dependencies from dependency node",
+                 dependencies.size());
 
-    for (pugi::xml_node dependency :
-         doc.child("project").child("dependencyManagement").child("dependencies").children("dependency"))
+    for (pugi::xml_node dependency : doc.child("project")
+                                         .child("dependencyManagement")
+                                         .child("dependencies")
+                                         .children("dependency"))
     {
         Dependency dep;
         dep.group_id    = to_lower(dependency.child_value("groupId"));
@@ -97,10 +104,12 @@ Dep_Vec extract_dependencies(const std::string& file_path)
         // dep.version = dependency.child_value("version");
         dependencies.push_back(dep);
     }
-    logger->info("extract {} dependencies from dependency node", dependencies.size());
+    logger->info("extract {} dependencies from dependency node",
+                 dependencies.size());
 
     for (pugi::xml_node dependency :
-         doc.child("project").child("build").child("plugins").children("plugin"))
+         doc.child("project").child("build").child("plugins").children(
+             "plugin"))
     {
         Dependency dep;
         dep.group_id    = to_lower(dependency.child_value("groupId"));
@@ -108,10 +117,14 @@ Dep_Vec extract_dependencies(const std::string& file_path)
         // dep.version = dependency.child_value("version");
         dependencies.push_back(dep);
     }
-    logger->info("extract {} dependencies from plugin node", dependencies.size());
+    logger->info("extract {} dependencies from plugin node",
+                 dependencies.size());
 
-    for (pugi::xml_node dependency :
-         doc.child("project").child("build").child("pluginManagement").child("plugins").children("plugin"))
+    for (pugi::xml_node dependency : doc.child("project")
+                                         .child("build")
+                                         .child("pluginManagement")
+                                         .child("plugins")
+                                         .children("plugin"))
     {
         Dependency dep;
         dep.group_id    = to_lower(dependency.child_value("groupId"));
@@ -119,7 +132,8 @@ Dep_Vec extract_dependencies(const std::string& file_path)
         // dep.version = dependency.child_value("version");
         dependencies.push_back(dep);
     }
-    logger->info("extract {} dependencies from plugin node", dependencies.size());
+    logger->info("extract {} dependencies from plugin node",
+                 dependencies.size());
 
     // dependencies.erase(std::unique(dependencies.begin(), dependencies.end(), eq_dependency), dependencies.end());
     // print_dependencies(dependencies);
@@ -154,9 +168,19 @@ void export_file(const std::pair< Dep_Vec, Dep_Vec >& dep_vecs,
                  const std::string&                   directory,
                  const std::string&                   format = "xlsx")
 {
-    std::string dest_filename   = directory + "/dependencies." + format;
-    Dep_Vec     new_dep_vec     = dep_vecs.first;
-    Dep_Vec     confirmed_dep_vec = dep_vecs.second;
+    char        separator = (char) std::filesystem::path::preferred_separator;
+    std::string project_name = directory;
+    std::erase(project_name, separator);
+    std::string dest_filename =
+        directory + "/统一技术栈使用情况说明-"+ project_name + "." +  format;
+    Dep_Vec new_dep_vec       = dep_vecs.first;
+    Dep_Vec confirmed_dep_vec = dep_vecs.second;
+
+    logger->info("export dependencies {1} to {0}",
+                 std::filesystem::current_path().generic_string() + separator +
+                     project_name,
+                 dest_filename);
+
     if (format == "csv")
     {
         std::cout << "csv export is not finished. \n Please wait." << std::endl;
@@ -168,9 +192,10 @@ void export_file(const std::pair< Dep_Vec, Dep_Vec >& dep_vecs,
     } else if (format == "xlsx")
     {
         SheetData_Vec              new_dep_data, confirmed_dep_data;
-        std::vector< std::string > new_banner     = {"group_id", "artifact_id",
-                                                     "符合性说明", "检查结果"};
-        std::vector< std::string > confirmed_banner = {"group_id", "artifact_id"};
+        std::vector< std::string > new_banner = {"group_id", "artifact_id",
+                                                 "符合性说明", "检查结果"};
+        std::vector< std::string > confirmed_banner = {"group_id",
+                                                       "artifact_id"};
         new_dep_data.push_back(new_banner);
         confirmed_dep_data.push_back(confirmed_banner);
 
