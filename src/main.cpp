@@ -34,21 +34,21 @@ int main(int argc, char* argv[])
     namespace fs             = std::filesystem;
     std::string current_path = fs::current_path().generic_string();
 
-    // 使用当前路径为input_directory的默认参数，
+    // 使用当前路径为include的默认参数，
 
-    // 使用csv为output_format的默认参数，
+    // 使用csv为format的默认参数，
 
-    // 使用当前路径下的filtered.xlsx为filter_file的默认参数
+    // 使用当前路径下的filtered.xlsx为output的默认参数
 
     int                     opt;
     po::options_description desc("Allowed options");
     desc.add_options()("help", "produce help message")(
-        "input_directory",
+        "include",
         po::value< std::string >()->default_value(current_path),
         "set input directory")(
-        "output_format", po::value< std::string >()->default_value("xlsx"),
+        "format", po::value< std::string >()->default_value("xlsx"),
         "set output format")(
-        "filter_file", po::value< std::string >()->default_value(current_path),
+        "output", po::value< std::string >()->default_value(current_path),
         "set filter file");
 
     po::variables_map vm;
@@ -61,11 +61,11 @@ int main(int argc, char* argv[])
         return 1;
     }
 
-    std::string input_directory = vm["input_directory"].as< std::string >();
-    std::string output_format   = vm["output_format"].as< std::string >();
-    std::string filter_file     = vm["filter_file"].as< std::string >();
+    std::string include = vm["include"].as< std::string >();
+    std::string format   = vm["format"].as< std::string >();
+    std::string output     = vm["output"].as< std::string >();
 
-    std::vector< std::string > pom_files = find_pom_files(input_directory);
+    std::vector< std::string > pom_files = find_pom_files(include);
     Dep_Vec                    all_dependencies;
     for (const auto& file : pom_files)
     {
@@ -93,7 +93,7 @@ int main(int argc, char* argv[])
     // LOG_INFO(logger, "print filtered dependencies");
     std::cout << std::endl;
     // print_dependencies(filtered_dependencies_vec.at(0));
-    export_file(filtered_dependencies_vec, input_directory, "xlsx");
+    export_file(filtered_dependencies_vec, include, "xlsx");
 
     return 0;
 }

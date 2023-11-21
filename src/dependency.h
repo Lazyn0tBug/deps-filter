@@ -55,7 +55,8 @@ std::vector< std::string > find_pom_files(const std::string& input_directory)
     for (const auto& entry :
          std::filesystem::recursive_directory_iterator(input_directory))
     {
-        if (entry.is_regular_file() && entry.path().filename() == "pom.xml")
+        logger->debug("file name is {}, extension is {}", entry.path().filename().generic_string(), entry.path().extension().generic_string());
+        if (entry.is_regular_file() && entry.path().extension() == ".xml" && entry.path().filename().generic_string().find("pom") != std::string::npos )
         {
             pom_files.push_back(entry.path().string());
         }
@@ -74,6 +75,8 @@ Dep_Vec extract_dependencies(const std::string& file_path)
         !doc.load_file(file_path.c_str()))
         return dependencies;
 
+    auto root_node = doc.child("project");
+    logger->info("extract dependencies from {}", file_path);
     for (pugi::xml_node dependency :
          doc.child("project").child("dependencies").children("dependency"))
     {
@@ -83,6 +86,40 @@ Dep_Vec extract_dependencies(const std::string& file_path)
         // dep.version = dependency.child_value("version");
         dependencies.push_back(dep);
     }
+    logger->info("extract {} dependencies from dependency node", dependencies.size());
+
+    for (pugi::xml_node dependency :
+         doc.child("project").child("dependencyManagement").child("dependencies").children("dependency"))
+    {
+        Dependency dep;
+        dep.group_id    = to_lower(dependency.child_value("groupId"));
+        dep.artifact_id = to_lower(dependency.child_value("artifactId"));
+        // dep.version = dependency.child_value("version");
+        dependencies.push_back(dep);
+    }
+    logger->info("extract {} dependencies from dependency node", dependencies.size());
+
+    for (pugi::xml_node dependency :
+         doc.child("project").child("build").child("plugins").children("plugin"))
+    {
+        Dependency dep;
+        dep.group_id    = to_lower(dependency.child_value("groupId"));
+        dep.artifact_id = to_lower(dependency.child_value("artifactId"));
+        // dep.version = dependency.child_value("version");
+        dependencies.push_back(dep);
+    }
+    logger->info("extract {} dependencies from plugin node", dependencies.size());
+
+    for (pugi::xml_node dependency :
+         doc.child("project").child("build").child("pluginManagement").child("plugins").children("plugin"))
+    {
+        Dependency dep;
+        dep.group_id    = to_lower(dependency.child_value("groupId"));
+        dep.artifact_id = to_lower(dependency.child_value("artifactId"));
+        // dep.version = dependency.child_value("version");
+        dependencies.push_back(dep);
+    }
+    logger->info("extract {} dependencies from plugin node", dependencies.size());
 
     // dependencies.erase(std::unique(dependencies.begin(), dependencies.end(), eq_dependency), dependencies.end());
     // print_dependencies(dependencies);
@@ -93,10 +130,10 @@ std::pair< Dep_Vec, Dep_Vec > filter_dependencies(
     const Dep_Vec&                    all_dependencies,
     const std::vector< std::string >& filter_list_vec)
 {
-    Dep_Vec new_deps, allowed_deps;
+    Dep_Vec new_deps, confirmed_deps;
     std::partition_copy(
         all_dependencies.begin(), all_dependencies.end(),
-        std::back_inserter(new_deps), std::back_inserter(allowed_deps),
+        std::back_inserter(new_deps), std::back_inserter(confirmed_deps),
         [&filter_list_vec](const Dependency& dep)
         {
             // eg: dep is spring-boot-xxx ,filter_list is spring-admin-yi
@@ -107,9 +144,9 @@ std::pair< Dep_Vec, Dep_Vec > filter_dependencies(
                                                             filter_dep_str);
                                 });
         });
-    auto result = std::make_pair(new_deps, allowed_deps);
+    auto result = std::make_pair(new_deps, confirmed_deps);
     logger->info("there are {} new dependencies and {} allowed dependencies",
-                 new_deps.size(), allowed_deps.size());
+                 new_deps.size(), confirmed_deps.size());
     return result;
 }
 
@@ -119,7 +156,7 @@ void export_file(const std::pair< Dep_Vec, Dep_Vec >& dep_vecs,
 {
     std::string dest_filename   = directory + "/dependencies." + format;
     Dep_Vec     new_dep_vec     = dep_vecs.first;
-    Dep_Vec     allowed_dep_vec = dep_vecs.second;
+    Dep_Vec     confirmed_dep_vec = dep_vecs.second;
     if (format == "csv")
     {
         std::cout << "csv export is not finished. \n Please wait." << std::endl;
@@ -130,12 +167,12 @@ void export_file(const std::pair< Dep_Vec, Dep_Vec >& dep_vecs,
         // }
     } else if (format == "xlsx")
     {
-        SheetData_Vec              new_dep_data, allowed_dep_data;
+        SheetData_Vec              new_dep_data, confirmed_dep_data;
         std::vector< std::string > new_banner     = {"group_id", "artifact_id",
                                                      "符合性说明", "检查结果"};
-        std::vector< std::string > allowed_banner = {"group_id", "artifact_id"};
+        std::vector< std::string > confirmed_banner = {"group_id", "artifact_id"};
         new_dep_data.push_back(new_banner);
-        allowed_dep_data.push_back(allowed_banner);
+        confirmed_dep_data.push_back(confirmed_banner);
 
         for (auto& dependency : new_dep_vec)
         {
@@ -145,17 +182,17 @@ void export_file(const std::pair< Dep_Vec, Dep_Vec >& dep_vecs,
             new_dep_data.push_back(rowsData);
         }
 
-        for (auto& dependency : allowed_dep_vec)
+        for (auto& dependency : confirmed_dep_vec)
         {
             std::vector< std::string > rowsData;
             rowsData.push_back(dependency.group_id);
             rowsData.push_back(dependency.artifact_id);
-            allowed_dep_data.push_back(rowsData);
+            confirmed_dep_data.push_back(rowsData);
         }
 
         xlnt::workbook  wb;
         xlnt::worksheet ws = wb.active_sheet();
-        ws.title("未知依赖列表");
+        ws.title("未知依赖列表说明");
 
         for (int fOut = 0; fOut < new_dep_data.size(); fOut++)
         {
@@ -168,14 +205,14 @@ void export_file(const std::pair< Dep_Vec, Dep_Vec >& dep_vecs,
 
         wb.create_sheet();
         xlnt::worksheet ws2 = wb.sheet_by_id(2);
-        ws2.title("当前依赖列表");
+        ws2.title("已确认依赖列表");
 
-        for (int fOut = 0; fOut < allowed_dep_data.size(); fOut++)
+        for (int fOut = 0; fOut < confirmed_dep_data.size(); fOut++)
         {
-            for (int fIn = 0; fIn < allowed_dep_data.at(fOut).size(); fIn++)
+            for (int fIn = 0; fIn < confirmed_dep_data.at(fOut).size(); fIn++)
             {
                 ws2.cell(xlnt::cell_reference(fIn + 1, fOut + 1))
-                    .value(allowed_dep_data.at(fOut).at(fIn));
+                    .value(confirmed_dep_data.at(fOut).at(fIn));
             }
         }
         // for (size_t i = 0; i < dependencies.size(); ++i) {

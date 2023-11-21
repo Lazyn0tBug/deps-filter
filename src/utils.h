@@ -86,7 +86,7 @@ std::vector< std::string > import_filter()
 std::set< std::string > extract_seq(const std::string& deps)
 {
     std::set< std::string > seq_vec;
-    boost::split(seq_vec, deps, boost::is_any_of("-"));
+    boost::split(seq_vec, deps, boost::is_any_of("- "));
     return seq_vec;
 }
 
