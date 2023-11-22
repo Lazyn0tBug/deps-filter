@@ -21,12 +21,13 @@
 
 #include "spdlog/sinks/stdout_color_sinks.h"
 
+#include <boost/algorithm/string.hpp>
+#include <boost/tokenizer.hpp>
 #include <fmt/core.h>
 #include <spdlog/spdlog.h>
 #include <string>
+#include <string_view>
 #include <vector>
-#include <boost/algorithm/string.hpp>
-#include <boost/tokenizer.hpp>
 
 extern std::shared_ptr< spdlog::logger > logger =
     spdlog::stdout_color_mt("deps-filter-logger");

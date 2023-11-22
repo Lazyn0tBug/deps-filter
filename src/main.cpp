@@ -43,8 +43,7 @@ int main(int argc, char* argv[])
     int                     opt;
     po::options_description desc("Allowed options");
     desc.add_options()("help", "produce help message")(
-        "include",
-        po::value< std::string >()->default_value(current_path),
+        "include", po::value< std::string >()->default_value(current_path),
         "set input directory")(
         "format", po::value< std::string >()->default_value("xlsx"),
         "set output format")(
@@ -62,35 +61,20 @@ int main(int argc, char* argv[])
     }
 
     std::string include = vm["include"].as< std::string >();
-    std::string format   = vm["format"].as< std::string >();
-    std::string output     = vm["output"].as< std::string >();
+    std::string format  = vm["format"].as< std::string >();
+    std::string output  = vm["output"].as< std::string >();
 
+    // collect all pom files
     std::vector< std::string > pom_files = find_pom_files(include);
-    Dep_Vec                    all_dependencies;
-    for (const auto& file : pom_files)
-    {
-        Dep_Vec extracted_deps = extract_dependencies(file);
-        std::copy(extracted_deps.begin(), extracted_deps.end(),
-                  std::back_inserter(all_dependencies));
-        logger->debug("insert {} items from pom file to dependencies",
-                      extracted_deps.size());
-    }
-
-    logger->info("there are {} dependencies", all_dependencies.size());
-
-    std::sort(all_dependencies.begin(), all_dependencies.end());
-    all_dependencies.erase(
-        std::unique(all_dependencies.begin(), all_dependencies.end()),
-        all_dependencies.end());
-
-    logger->info("there are {} dependencies after unique",
-                 all_dependencies.size());
+    // extract all dependencies from pom files
+    Dep_Vec all_dependencies             = extract_all_dependencies(pom_files);
 
     // Add your blacklist items here
     Filter_Vec                    filter_list_vec = import_filter();
+    // filter dependencies, partition_copy to two dependencies: new_deps and confirmed_deps
     std::pair< Dep_Vec, Dep_Vec > filtered_dependencies_vec =
         filter_dependencies(all_dependencies, filter_list_vec);
-    // LOG_INFO(logger, "print filtered dependencies");
+
     std::cout << std::endl;
     // print_dependencies(filtered_dependencies_vec.at(0));
     export_file(filtered_dependencies_vec, include, "xlsx");
