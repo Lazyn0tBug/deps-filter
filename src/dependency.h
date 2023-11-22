@@ -70,70 +70,67 @@ std::vector< std::string > find_pom_files(const std::string& input_directory)
     return pom_files;
 }
 
+Dependency extractDependency(pugi::xml_node dependency)
+{
+    Dependency dep;
+    dep.group_id    = to_lower(dependency.child_value("groupId"));
+    dep.artifact_id = to_lower(dependency.child_value("artifactId"));
+    return dep;
+}
+
 Dep_Vec extract_dependencies(const std::string& file_path)
 {
     Dep_Vec            dependencies;
     pugi::xml_document doc;
 
-    if (!std::filesystem::exists(file_path) ||
-        !doc.load_file(file_path.c_str()))
+    if (!std::filesystem::exists(file_path))
+    {
+        logger->error("file {} is not exists.", file_path);
         return dependencies;
+    }
+
+    auto result = doc.load_file(file_path.c_str());
+    if (!result)
+    {
+        logger->error("file {} load result is {}.", file_path,
+                      result.description());
+        return dependencies;
+    }
 
     auto root_node = doc.child("project");
     logger->info("extract dependencies from {}", file_path);
-    for (pugi::xml_node dependency :
-         doc.child("project").child("dependencies").children("dependency"))
-    {
-        Dependency dep;
-        dep.group_id    = to_lower(dependency.child_value("groupId"));
-        dep.artifact_id = to_lower(dependency.child_value("artifactId"));
-        // dep.version = dependency.child_value("version");
-        dependencies.push_back(dep);
-    }
-    logger->info("extract {} dependencies from dependency node",
-                 dependencies.size());
 
-    for (pugi::xml_node dependency : doc.child("project")
-                                         .child("dependencyManagement")
+    for (pugi::xml_node dependency :
+         root_node.child("dependencies").children("dependency"))
+    {
+        // dep.version = dependency.child_value("version");
+        dependencies.push_back(extractDependency(dependency));
+    }
+    logger->info("extract {} dependencies", dependencies.size());
+
+    for (pugi::xml_node dependency : root_node.child("dependencyManagement")
                                          .child("dependencies")
                                          .children("dependency"))
     {
-        Dependency dep;
-        dep.group_id    = to_lower(dependency.child_value("groupId"));
-        dep.artifact_id = to_lower(dependency.child_value("artifactId"));
-        // dep.version = dependency.child_value("version");
-        dependencies.push_back(dep);
+        dependencies.push_back(extractDependency(dependency));
     }
-    logger->info("extract {} dependencies from dependency node",
-                 dependencies.size());
+    logger->info("extract {} dependencies", dependencies.size());
 
     for (pugi::xml_node dependency :
-         doc.child("project").child("build").child("plugins").children(
-             "plugin"))
+         root_node.child("build").child("plugins").children("plugin"))
     {
-        Dependency dep;
-        dep.group_id    = to_lower(dependency.child_value("groupId"));
-        dep.artifact_id = to_lower(dependency.child_value("artifactId"));
-        // dep.version = dependency.child_value("version");
-        dependencies.push_back(dep);
+        dependencies.push_back(extractDependency(dependency));
     }
-    logger->info("extract {} dependencies from plugin node",
-                 dependencies.size());
+    logger->info("extract {} dependencies", dependencies.size());
 
-    for (pugi::xml_node dependency : doc.child("project")
-                                         .child("build")
+    for (pugi::xml_node dependency : root_node.child("build")
                                          .child("pluginManagement")
                                          .child("plugins")
                                          .children("plugin"))
     {
-        Dependency dep;
-        dep.group_id    = to_lower(dependency.child_value("groupId"));
-        dep.artifact_id = to_lower(dependency.child_value("artifactId"));
-        // dep.version = dependency.child_value("version");
-        dependencies.push_back(dep);
+        dependencies.push_back(extractDependency(dependency));
     }
-    logger->info("extract {} dependencies from plugin node",
-                 dependencies.size());
+    logger->info("extract {} dependencies", dependencies.size());
 
     // dependencies.erase(std::unique(dependencies.begin(), dependencies.end(), eq_dependency), dependencies.end());
     // print_dependencies(dependencies);
@@ -168,11 +165,14 @@ void export_file(const std::pair< Dep_Vec, Dep_Vec >& dep_vecs,
                  const std::string&                   directory,
                  const std::string&                   format = "xlsx")
 {
-    char        separator = (char) std::filesystem::path::preferred_separator;
+    char        separator    = std::filesystem::path::preferred_separator;
     std::string project_name = directory;
     std::erase(project_name, separator);
     std::string dest_filename =
-        directory + "/统一技术栈使用情况说明-"+ project_name + "." +  format;
+        directory + "/统一技术栈使用情况说明-"+ project_name + "." +      format;
+ 
+
+
     Dep_Vec new_dep_vec       = dep_vecs.first;
     Dep_Vec confirmed_dep_vec = dep_vecs.second;
 
@@ -199,19 +199,19 @@ void export_file(const std::pair< Dep_Vec, Dep_Vec >& dep_vecs,
         new_dep_data.push_back(new_banner);
         confirmed_dep_data.push_back(confirmed_banner);
 
-        for (auto& dependency : new_dep_vec)
+        for (auto& new_dep : new_dep_vec)
         {
             std::vector< std::string > rowsData;
-            rowsData.push_back(dependency.group_id);
-            rowsData.push_back(dependency.artifact_id);
+            rowsData.push_back(new_dep.group_id);
+            rowsData.push_back(new_dep.artifact_id);
             new_dep_data.push_back(rowsData);
         }
 
-        for (auto& dependency : confirmed_dep_vec)
+        for (auto& comfirmed_dep : confirmed_dep_vec)
         {
             std::vector< std::string > rowsData;
-            rowsData.push_back(dependency.group_id);
-            rowsData.push_back(dependency.artifact_id);
+            rowsData.push_back(comfirmed_dep.group_id);
+            rowsData.push_back(comfirmed_dep.artifact_id);
             confirmed_dep_data.push_back(rowsData);
         }
 
@@ -247,8 +247,10 @@ void export_file(const std::pair< Dep_Vec, Dep_Vec >& dep_vecs,
         //     // ws.cell(i + 1, 3, dependencies[i].version);
         // }
         wb.save(dest_filename);
+        logger->info("export file {}", dest_filename);
     } else
     {
+        logger->error("Unsupported file format");
         throw std::invalid_argument("Unsupported file format");
     }
 }
