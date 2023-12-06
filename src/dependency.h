@@ -20,33 +20,36 @@
 #define DEPENDENCY_INC
 
 #include "dep_types.h"
-#include "pugixml.hpp"
 #include "utils.h"
-
-#include <algorithm>
-#include <filesystem>
-#include <fstream>
-#include <iostream>
-#include <rapidcsv.h>
-#include <unordered_set>
-#include <vector>
-#include <xlnt/xlnt.hpp>
 
 void print_dependency(const Dependency& dependency)
 {
-    fmt::memory_buffer out;
-    fmt::format_to(out, "{}\n", dependency.to_string());
-    fmt::print("{}", out.data());
+    std::cout << std::format("{}\n", dependency.to_string());
 }
 
+/* 
+ * ===  FUNCTION  ======================================================================
+ *         Name:  print_dependencies
+ *  Description: print the std::vector<dependency>
+ * =====================================================================================
+ */
 void print_dependencies(const Dep_Vec& dependencies)
 {
-    fmt::memory_buffer out;
-    for (const auto& dep : dependencies)
-    {
-        fmt::format_to(out, "{}\n", dep.to_string());
-    }
-    fmt::print("{}", out.data());
+    std::string dep_buf;
+    std::ranges::for_each(dependencies,
+                          [&dep_buf](const auto& dep)
+                          {
+                              std::format_to(std::back_inserter(dep_buf), "{},",
+                                             dep.to_string());
+                          });
+    // std::ranges::copy(dependencies | std::views::transform(
+    //                                      [](const auto& dep)
+    //                                      {
+    //                                          return dep.to_string();
+    //                                      }),
+    //                   std::back_inserter(dep_buf));
+    dep_buf.pop_back();
+    std::cout << dep_buf << std::endl;
 }
 
 std::vector< std::string > find_pom_files(const std::string& input_directory)
@@ -72,11 +75,11 @@ std::vector< std::string > find_pom_files(const std::string& input_directory)
 
 /* 
  * ===  FUNCTION  ======================================================================
- *         Name:  extract_dependencies_from_file_from_node
+ *         Name:  extract_dependencies_from_node
  *  Description:  extract dependencies from file from xml node
  * =====================================================================================
  */
-Dependency extract_dependencies_from_file_from_node(pugi::xml_node dependency)
+Dependency extract_dependencies_from_node(pugi::xml_node dependency)
 {
     Dependency dep;
     dep.group_id    = to_lower(dependency.child_value("groupId"));
@@ -116,8 +119,7 @@ Dep_Vec extract_dependencies_from_file(const std::string& file_path)
          root_node.child("dependencies").children("dependency"))
     {
         // dep.version = dependency.child_value("version");
-        dependencies.push_back(
-            extract_dependencies_from_file_from_node(dependency));
+        dependencies.push_back(extract_dependencies_from_node(dependency));
     }
     logger->debug("extract {} dependencies", dependencies.size());
 
@@ -125,16 +127,14 @@ Dep_Vec extract_dependencies_from_file(const std::string& file_path)
                                          .child("dependencies")
                                          .children("dependency"))
     {
-        dependencies.push_back(
-            extract_dependencies_from_file_from_node(dependency));
+        dependencies.push_back(extract_dependencies_from_node(dependency));
     }
     logger->debug("extract {} dependencies", dependencies.size());
 
     for (pugi::xml_node dependency :
          root_node.child("build").child("plugins").children("plugin"))
     {
-        dependencies.push_back(
-            extract_dependencies_from_file_from_node(dependency));
+        dependencies.push_back(extract_dependencies_from_node(dependency));
     }
     logger->debug("extract {} dependencies", dependencies.size());
 
@@ -143,8 +143,7 @@ Dep_Vec extract_dependencies_from_file(const std::string& file_path)
                                          .child("plugins")
                                          .children("plugin"))
     {
-        dependencies.push_back(
-            extract_dependencies_from_file_from_node(dependency));
+        dependencies.push_back(extract_dependencies_from_node(dependency));
     }
     logger->info("extract {} dependencies from {}", dependencies.size(),
                  file_path);
@@ -163,22 +162,33 @@ Dep_Vec extract_dependencies_from_file(const std::string& file_path)
 
 Dep_Vec extract_all_dependencies(const std::vector< std::string >& pom_files)
 {
-    Dep_Vec all_dependencies;
+    boost::asio::io_context  io_context;
+    boost::asio::thread_pool pool(4);
+
+    std::mutex               mutex;
+    std::condition_variable  cv;
+    std::queue< Dependency > dependencies;
+    Dep_Vec                  all_dependencies;
+
     for (const auto& file : pom_files)
     {
-        Dep_Vec extracted_deps = extract_dependencies_from_file(file);
-        std::copy(extracted_deps.begin(), extracted_deps.end(),
-                  std::back_inserter(all_dependencies));
-        logger->debug("insert {} items from {} to dependencies",
-                      extracted_deps.size(), file);
+        boost::asio::post(
+            pool,
+            [&]()
+            {
+                Dep_Vec dependencies = extract_dependencies_from_file(file);
+                {
+                    std::lock_guard< std::mutex > lock(mutex);
+                    all_dependencies =
+                        combine_vec(dependencies, all_dependencies);
+                    logger->debug("insert {} items from {} to dependencies",
+                                  dependencies.size(), file);
+                    cv.notify_one();
+                }
+            });
     }
 
-    logger->info("there are {} dependencies", all_dependencies.size());
-
-    std::sort(all_dependencies.begin(), all_dependencies.end());
-    all_dependencies.erase(
-        std::unique(all_dependencies.begin(), all_dependencies.end()),
-        all_dependencies.end());
+    pool.join();
 
     logger->info("there are {} dependencies after unique",
                  all_dependencies.size());
@@ -196,13 +206,14 @@ std::pair< Dep_Vec, Dep_Vec > filter_dependencies(
     const std::vector< std::string >& filter_list_vec)
 {
     Dep_Vec new_deps, confirmed_deps;
-    std::partition_copy(
-        all_dependencies.begin(), all_dependencies.end(),
+    // std::partition_copy(
+    //     all_dependencies.begin(), all_dependencies.end(),
+    std::ranges::partition_copy(all_dependencies, 
         std::back_inserter(new_deps), std::back_inserter(confirmed_deps),
         [&filter_list_vec](const Dependency& dep)
         {
             // eg: dep is spring-boot-xxx ,filter_list is spring-admin-yi
-            return !std::any_of(filter_list_vec.begin(), filter_list_vec.end(),
+            return !std::ranges::any_of(filter_list_vec,
                                 [&dep](const std::string& filter_dep_str)
                                 {
                                     return compare_artifact(dep.artifact_id,
@@ -229,8 +240,8 @@ void export_xlsx_file(const std::pair< Dep_Vec, Dep_Vec >& dep_vecs,
     Dep_Vec confirmed_dep_vec = dep_vecs.second;
 
     SheetData_Vec              new_dep_data, confirmed_dep_data;
-    std::vector< std::string > new_banner       = {"group_id", "artifact_id",
-                                                   "符合性说明", "检查结果"};
+    std::vector< std::string > new_banner = {"group_id", "artifact_id",
+                                             "符合性说明", "检查结果"};
 
     std::vector< std::string > confirmed_banner = {"group_id", "artifact_id"};
     new_dep_data.push_back(new_banner);
@@ -303,13 +314,16 @@ void export_file(const std::pair< Dep_Vec, Dep_Vec >& dep_vecs,
     std::string project_name = directory;
     std::erase(project_name, separator);
     std::string dest_filename =
-        directory + "/统一技术栈使用情况说明-"+ project_name + "." +        format;
+        directory + "/统一技术栈使用情况说明-"+ project_name + "." +          format;
  
-
     logger->info("export dependencies {1} to {0}",
                  std::filesystem::current_path().generic_string() + separator +
                      project_name,
                  dest_filename);
+    XLOGF(INFO, "export dependencies {1} to {0}",
+          std::filesystem::current_path().generic_string() + separator +
+              project_name,
+          dest_filename);
 
     if (format == "csv")
     {

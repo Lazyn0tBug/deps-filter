@@ -19,20 +19,62 @@
 #ifndef DEP_TYPES_INC
 #define DEP_TYPES_INC
 
+#include "pugixml.hpp"
+#include "spdlog/async.h"
+#include "spdlog/sinks/rotating_file_sink.h"
 #include "spdlog/sinks/stdout_color_sinks.h"
 
 #include <boost/algorithm/string.hpp>
+#include <boost/asio.hpp>
+#include <boost/asio/dispatch.hpp>
+#include <boost/asio/post.hpp>
+#include <boost/asio/thread_pool.hpp>
+#include <boost/program_options.hpp>
 #include <boost/tokenizer.hpp>
-#include <fmt/core.h>
+#include <format>
+// #include <folly/init/Init.h>
+#include <algorithm>
+#include <filesystem>
+#include <folly/logging/Init.h>
+#include <folly/logging/xlog.h>
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <queue>
+#include <rapidcsv.h>
 #include <spdlog/spdlog.h>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <vector>
+#include <xlnt/xlnt.hpp>
 
-extern std::shared_ptr< spdlog::logger > logger =
-    spdlog::stdout_color_mt("deps-filter-logger");
+extern std::shared_ptr< spdlog::async_logger > logger;
 
-#define QUILL_ROOT_LOGGER_ONLY
+// #define QUILL_ROOT_LOGGER_ONLY
+
+/* 
+ * ===  FUNCTION  ======================================================================
+ *         Name:  init_logger
+ *  Description:  
+ * =====================================================================================
+ */
+void init_logger()
+{
+    spdlog::init_thread_pool(8192, 2);
+    auto stdout_sink =
+        std::make_shared< spdlog::sinks::stdout_color_sink_mt >();
+    auto rotating_sink =
+        std::make_shared< spdlog::sinks::rotating_file_sink_mt >(
+            "./filter.log", 1024 * 1024, 3);
+    std::vector< spdlog::sink_ptr > sinks {stdout_sink, rotating_sink};
+    logger = std::make_shared< spdlog::async_logger >(
+        "deps_filter_log", sinks.begin(), sinks.end(), spdlog::thread_pool(),
+        spdlog::async_overflow_policy::block);
+    // change log pattern
+    logger->set_pattern("[%H:%M:%S %z] [%n] [%^%l%$] [thread %t] %v");
+    spdlog::register_logger(logger);
+} /* -----  end of function init_logger  ----- */
 
 struct Dependency
 {
@@ -60,9 +102,14 @@ struct Dependency
             return artifact_id < other.artifact_id;
         }
 
+        bool operator>(const Dependency& other) const
+        {
+            return !(*this < other);
+        }
+
         const std::string to_string() const
         {
-            return fmt::format("Group ID: {}, Artifact ID: {}", group_id,
+            return std::format("Group ID: {}, Artifact ID: {}", group_id,
                                artifact_id);
         }
 };

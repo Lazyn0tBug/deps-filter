@@ -18,26 +18,28 @@
 
 #include "dep_types.h"
 #include "dependency.h"
-#include "pugixml.hpp"
-// #include "quill/Quill.h"
 #include "utils.h"
 
-#include <boost/program_options.hpp>
-#include <rapidcsv.h>
-#include <xlnt/xlnt.hpp>
+// Configure folly to enable INFO+ messages, and everything else to
+// enable WARNING+.
+//
+// Set the default log handler to log asynchronously by default
+// (except log messages with level WARNING and above synchronously)
 
-// static quill::Handler handler;
+FOLLY_INIT_LOGGING_CONFIG(
+    ".=WARNING,folly=INFO; default:async=true,sync_level=WARNING");
+std::shared_ptr< spdlog::async_logger > logger;
 
 int main(int argc, char* argv[])
 {
     namespace po             = boost::program_options;
     namespace fs             = std::filesystem;
     std::string current_path = fs::current_path().generic_string();
+    XLOGF(WARN, "error messages before initLogging() will be logged to stderr");
 
+    init_logger();
     // 使用当前路径为include的默认参数，
-
     // 使用csv为format的默认参数，
-
     // 使用当前路径下的filtered.xlsx为output的默认参数
 
     int                     opt;
@@ -67,15 +69,16 @@ int main(int argc, char* argv[])
     // collect all pom files
     std::vector< std::string > pom_files = find_pom_files(include);
     // extract all dependencies from pom files
-    Dep_Vec all_dependencies             = extract_all_dependencies(pom_files);
+    Dep_Vec all_dependencies = extract_all_dependencies(pom_files);
 
     // Add your blacklist items here
-    Filter_Vec                    filter_list_vec = import_filter();
+    Filter_Vec filter_list_vec = import_filter();
     // filter dependencies, partition_copy to two dependencies: new_deps and confirmed_deps
     std::pair< Dep_Vec, Dep_Vec > filtered_dependencies_vec =
         filter_dependencies(all_dependencies, filter_list_vec);
 
     std::cout << std::endl;
+    // logger->info("exporting files");
     // print_dependencies(filtered_dependencies_vec.at(0));
     export_file(filtered_dependencies_vec, include, "xlsx");
 

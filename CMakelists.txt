@@ -4,6 +4,7 @@ set(CMAKE_TOOLCHAIN_FILE $ENV{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake)
 message(STATUS "CMAKE_TOOLCHAIN_FILE is ${CMAKE_TOOLCHAIN_FILE}")
 
 PROJECT(deps_filter)
+set(CMAKE_CXX_STANDARD 20)
 
 SET(CMAKE_EXPORT_COMPILE_COMMANDS TRUE)
 
@@ -18,18 +19,6 @@ endif()
 IF( COMMAND CMAKE_POLICY )
         CMAKE_POLICY(SET CMP0074 NEW)
 ENDIF( COMMAND CMAKE_POLICY )
-
-if(WIN32)
-    add_definitions(-DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0601)
-    if(CMAKE_CXX_COMPILER_ID MATCHES "MSVC")
-        add_compile_options(/utf-8 /Zi)
-        # add_compile_options(/utf-8 /arch:AVX /favor:AMD64 /Zi)
-        add_compile_options($<IF:$<CONFIG:Debug>,/Od,/O2>)
-        #add_compile_options($<$<CONFIG:Debug>:/O2>)
-    endif()
-endif()
-
-set(CMAKE_CXX_STANDARD 20)
 
 set(CMAKE_DEBUG_POSTFIX _d)
 
@@ -53,17 +42,25 @@ find_package(xLnt CONFIG REQUIRED)
 find_package(pugixml CONFIG REQUIRED)
 find_package(quill CONFIG REQUIRED)
 find_package(fmt CONFIG REQUIRED)
+find_package(folly CONFIG REQUIRED)
+
 
 find_path(RAPIDCSV_INCLUDE_DIRS "rapidcsv.h")
 
 add_executable(deps_filter ${SRC_DIR}/main.cpp)
 add_executable(quill_log ${SRC_DIR}/quill_log.cpp)
+add_executable(thread_pool ${SRC_DIR}/thread_pool.cpp)
+add_executable(pool ${SRC_DIR}/pool.cpp)
+add_executable(folly_pool ${SRC_DIR}/follyPool.cpp)
 
 target_include_directories(deps_filter PRIVATE ${RAPIDCSV_INCLUDE_DIRS} ${Boost_INCLUDE_DIRS})
 target_link_libraries(deps_filter PRIVATE xlnt::xlnt)
 target_link_libraries(deps_filter PRIVATE pugixml::shared pugixml::pugixml)
 target_link_libraries(deps_filter PRIVATE spdlog::spdlog_header_only)
 target_link_libraries(deps_filter PRIVATE Boost::boost Boost::program_options)
-target_link_libraries(deps_filter PRIVATE fmt::fmt-header-only)
+# target_link_libraries(deps_filter PRIVATE fmt::fmt-header-only)
+target_link_libraries(deps_filter PRIVATE Folly::folly Folly::folly_deps)
 
 target_link_libraries(quill_log PRIVATE quill::quill)
+target_link_libraries(folly_pool PRIVATE Folly::folly Folly::folly_deps)
+

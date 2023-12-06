@@ -79,6 +79,26 @@ std::vector< std::string > import_filter()
 
 /* 
  * ===  FUNCTION  ======================================================================
+ *         Name:  combine_vec
+ *  Description:  
+ * =====================================================================================
+ */
+Dep_Vec combine_vec(Dep_Vec src, Dep_Vec dest)
+{
+    std::ranges::move(src, std::back_inserter(dest));
+    // std::copy(src.begin(), src.end(), std::back_inserter(dest));
+    std::ranges::sort(dest,
+                      [&](Dependency a, Dependency b)
+                      {
+                          return a > b;
+                      });
+    // std::sort(dest.begin(), dest.end());
+    dest.erase(std::ranges::unique(dest).begin(), dest.end());
+    return dest;
+} /* -----  end of function combine_vec  ----- */
+
+/* 
+ * ===  FUNCTION  ======================================================================
  *         Name:  extract_seq
  *  Description:  
  * =====================================================================================
@@ -102,10 +122,8 @@ bool compare_artifact(const std::string& deps, const std::string& filter)
     std::set< std::string >    filter_artifact_set = extract_seq(filter);
     std::vector< std::string > v_intersection;
 
-    std::set_intersection(deps_artifact_set.begin(), deps_artifact_set.end(),
-                          filter_artifact_set.begin(),
-                          filter_artifact_set.end(),
-                          std::back_inserter(v_intersection));
+    std::ranges::set_intersection(deps_artifact_set, filter_artifact_set,
+                                  std::back_inserter(v_intersection));
     return !v_intersection.empty();
 }
 
