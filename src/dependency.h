@@ -163,7 +163,8 @@ Dep_Vec extract_dependencies_from_file(const std::string& file_path)
 Dep_Vec extract_all_dependencies(const std::vector< std::string >& pom_files)
 {
     boost::asio::io_context  io_context;
-    boost::asio::thread_pool pool(4);
+    // boost::asio::thread_pool pool(4);
+    folly::CPUThreadPoolExecutor thread_pool(4);  // for example, using 4 threads
 
     std::mutex               mutex;
     std::condition_variable  cv;
@@ -172,10 +173,7 @@ Dep_Vec extract_all_dependencies(const std::vector< std::string >& pom_files)
 
     for (const auto& file : pom_files)
     {
-        boost::asio::post(
-            pool,
-            [&]()
-            {
+        thread_pool.add([&] {
                 Dep_Vec dependencies = extract_dependencies_from_file(file);
                 {
                     std::lock_guard< std::mutex > lock(mutex);
@@ -185,10 +183,13 @@ Dep_Vec extract_all_dependencies(const std::vector< std::string >& pom_files)
                                   dependencies.size(), file);
                     cv.notify_one();
                 }
-            });
+
+                });
+        // boost::asio::post(
+        //     pool,
     }
 
-    pool.join();
+    thread_pool.join();
 
     logger->info("there are {} dependencies after unique",
                  all_dependencies.size());
