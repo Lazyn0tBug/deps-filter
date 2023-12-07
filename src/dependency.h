@@ -162,34 +162,34 @@ Dep_Vec extract_dependencies_from_file(const std::string& file_path)
 
 Dep_Vec extract_all_dependencies(const std::vector< std::string >& pom_files)
 {
-    boost::asio::io_context  io_context;
+    boost::asio::io_context io_context;
     // boost::asio::thread_pool pool(4);
-    folly::CPUThreadPoolExecutor thread_pool(4);  // for example, using 4 threads
+    std::vector< std::future< Dep_Vec > > futures;
+    folly::CPUThreadPoolExecutor                   thread_pool(4);  
 
     std::mutex               mutex;
     std::condition_variable  cv;
-    std::queue< Dependency > dependencies;
     Dep_Vec                  all_dependencies;
+
+    // std::vector<folly::Future<void>> futures;
 
     for (const auto& file : pom_files)
     {
-        thread_pool.add([&] {
-                Dep_Vec dependencies = extract_dependencies_from_file(file);
-                {
-                    std::lock_guard< std::mutex > lock(mutex);
-                    all_dependencies =
-                        combine_vec(dependencies, all_dependencies);
-                    logger->debug("insert {} items from {} to dependencies",
-                                  dependencies.size(), file);
-                    cv.notify_one();
-                }
-
-                });
+        futures.emplace_back(std::async(std::launch::async, [&file]
+            {
+                return extract_dependencies_from_file(file);
+            }));
+        // thread_pool.add([&] {
         // boost::asio::post(
         //     pool,
     }
 
-    thread_pool.join();
+    for (auto &future: futures){
+        std::lock_guard< std::mutex > lock(mutex);
+        all_dependencies =
+            combine_vec(future.get(), all_dependencies);
+
+    }
 
     logger->info("there are {} dependencies after unique",
                  all_dependencies.size());
@@ -209,17 +209,18 @@ std::pair< Dep_Vec, Dep_Vec > filter_dependencies(
     Dep_Vec new_deps, confirmed_deps;
     // std::partition_copy(
     //     all_dependencies.begin(), all_dependencies.end(),
-    std::ranges::partition_copy(all_dependencies, 
-        std::back_inserter(new_deps), std::back_inserter(confirmed_deps),
+    std::ranges::partition_copy(
+        all_dependencies, std::back_inserter(new_deps),
+        std::back_inserter(confirmed_deps),
         [&filter_list_vec](const Dependency& dep)
         {
             // eg: dep is spring-boot-xxx ,filter_list is spring-admin-yi
-            return !std::ranges::any_of(filter_list_vec,
-                                [&dep](const std::string& filter_dep_str)
-                                {
-                                    return compare_artifact(dep.artifact_id,
-                                                            filter_dep_str);
-                                });
+            return !std::ranges::any_of(
+                filter_list_vec,
+                [&dep](const std::string& filter_dep_str)
+                {
+                    return compare_artifact(dep.artifact_id, filter_dep_str);
+                });
         });
     auto result = std::make_pair(new_deps, confirmed_deps);
     logger->info("there are {} new dependencies and {} allowed dependencies",
@@ -315,8 +316,10 @@ void export_file(const std::pair< Dep_Vec, Dep_Vec >& dep_vecs,
     std::string project_name = directory;
     std::erase(project_name, separator);
     std::string dest_filename =
-        directory + "/统一技术栈使用情况说明-"+ project_name + "." +          format;
+        directory + "/统一技术栈使用情况说明-"+ project_name + "." +           format;
  
+
+
     logger->info("export dependencies {1} to {0}",
                  std::filesystem::current_path().generic_string() + separator +
                      project_name,
