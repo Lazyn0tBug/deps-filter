@@ -87,12 +87,12 @@ Dep_Vec combine_vec(Dep_Vec src, Dep_Vec dest)
 {
     std::ranges::move(src, std::back_inserter(dest));
     // std::copy(src.begin(), src.end(), std::back_inserter(dest));
-    std::ranges::sort(dest,
-                      [&](Dependency a, Dependency b)
-                      {
-                          return a > b;
-                      });
-    // std::sort(dest.begin(), dest.end());
+    // std::ranges::sort(dest,
+    //                   [&](Dependency a, Dependency b)
+    //                   {
+    //                       return a > b;
+    //                   });
+    std::sort(std::execution::par_unseq, dest.begin(), dest.end());
     dest.erase(std::ranges::unique(dest).begin(), dest.end());
     return dest;
 } /* -----  end of function combine_vec  ----- */
