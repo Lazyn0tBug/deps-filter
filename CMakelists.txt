@@ -52,6 +52,7 @@ add_executable(quill_log ${SRC_DIR}/quill_log.cpp)
 add_executable(thread_pool ${SRC_DIR}/thread_pool.cpp)
 add_executable(pool ${SRC_DIR}/pool.cpp)
 add_executable(folly_pool ${SRC_DIR}/follyPool.cpp)
+add_executable(folly_future ${SRC_DIR}/follyFuture.cpp)
 
 target_include_directories(deps_filter PRIVATE ${RAPIDCSV_INCLUDE_DIRS} ${Boost_INCLUDE_DIRS})
 target_link_libraries(deps_filter PRIVATE xlnt::xlnt)
@@ -62,5 +63,6 @@ target_link_libraries(deps_filter PRIVATE Boost::boost Boost::program_options)
 target_link_libraries(deps_filter PRIVATE Folly::folly Folly::folly_deps)
 
 target_link_libraries(quill_log PRIVATE quill::quill)
+target_link_libraries(folly_future PRIVATE Folly::folly Folly::folly_deps)
 target_link_libraries(folly_pool PRIVATE Folly::folly Folly::folly_deps)
 

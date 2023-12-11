@@ -21,6 +21,7 @@
 
 #include "dep_types.h"
 #include "utils.h"
+#include <exception>
 
 void print_dependency(const Dependency& dependency)
 {
@@ -162,34 +163,40 @@ Dep_Vec extract_dependencies_from_file(const std::string& file_path)
 
 Dep_Vec extract_all_dependencies(const std::vector< std::string >& pom_files)
 {
-    boost::asio::io_context io_context;
-    // boost::asio::thread_pool pool(4);
-    std::vector< std::future< Dep_Vec > > futures;
-    folly::CPUThreadPoolExecutor                   thread_pool(4);  
+    std::vector< folly::SemiFuture< Dep_Vec > > futures;
+    folly::CPUThreadPoolExecutor                thread_pool(4);
 
-    std::mutex               mutex;
-    std::condition_variable  cv;
-    Dep_Vec                  all_dependencies;
-
-    // std::vector<folly::Future<void>> futures;
+    std::mutex              mutex;
+    Dep_Vec                 all_dependencies;
 
     for (const auto& file : pom_files)
     {
-        futures.emplace_back(std::async(std::launch::async, [&file]
+        futures.emplace_back(folly::makeSemiFuture()
+                                 .via(&thread_pool)
+                                 .then(
+                                     [&file](auto)
+                                     {
+                                         return extract_dependencies_from_file(
+                                             file);
+                                     }));
+    }
+
+    folly::collectAll(futures)
+        .via(&thread_pool)
+        .thenValue(
+            [&](std::vector< folly::Try< Dep_Vec > >&& try_dependencies)
             {
-                return extract_dependencies_from_file(file);
-            }));
-        // thread_pool.add([&] {
-        // boost::asio::post(
-        //     pool,
-    }
-
-    for (auto &future: futures){
-        std::lock_guard< std::mutex > lock(mutex);
-        all_dependencies =
-            combine_vec(future.get(), all_dependencies);
-
-    }
+                for (auto dependencies : try_dependencies)
+                {
+                        std::lock_guard< std::mutex > lock(mutex);
+                        all_dependencies =
+                            combine_vec(dependencies.value(), all_dependencies);
+                }
+            }).thenError(
+                     folly::tag_t<std::exception>{},[&](auto) {
+                std::cout << "err" << std::endl;
+                })
+        .wait();
 
     logger->info("there are {} dependencies after unique",
                  all_dependencies.size());
@@ -316,7 +323,7 @@ void export_file(const std::pair< Dep_Vec, Dep_Vec >& dep_vecs,
     std::string project_name = directory;
     std::erase(project_name, separator);
     std::string dest_filename =
-        directory + "/统一技术栈使用情况说明-"+ project_name + "." +           format;
+        directory + "/统一技术栈使用情况说明-"+ project_name + "." +            format;
  
 
 
