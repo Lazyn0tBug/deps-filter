@@ -19,6 +19,7 @@
 #include "dep_types.h"
 #include "dependency.h"
 #include "utils.h"
+#include "file_utils.h"
 
 // Configure folly to enable INFO+ messages, and everything else to
 // enable WARNING+.

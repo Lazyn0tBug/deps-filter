@@ -56,27 +56,6 @@ std::string to_lower(std::string source)
     return source;
 }
 
-std::vector< std::string > import_filter()
-{
-    std::vector< std::string > result;
-    std::ifstream              fin("filter.ini");
-    if (fin)
-    {
-        std::string line;
-        while (std::getline(fin, line))
-        {
-            // 过滤掉空行和注释行
-
-            if (line.empty() || line[0] == '#')
-            {
-                continue;
-            }
-            result.push_back(to_lower(line));
-        }
-    }
-    return result;
-}
-
 /* 
  * ===  FUNCTION  ======================================================================
  *         Name:  combine_vec
