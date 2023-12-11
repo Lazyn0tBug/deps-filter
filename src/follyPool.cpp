@@ -111,12 +111,22 @@ int main()
     {
         futures.push_back(folly::makeSemiFuture()
                               .via(&threadPool)
-                              .then(
+                              .thenTry(
                                   [&](auto)
                                   {
+                                  throw std::runtime_error("oh no");
                                       return processFile(file);
-                                  }));
+                                  }).thenError(folly::tag_t<std::runtime_error>{}, [](auto const& e)));
     }
+
+  ///   makeFuture()
+  ///     .thenTry([] {
+  ///       throw std::runtime_error("oh no!");
+  ///       return 42;
+  ///     })
+  ///     .thenError(folly::tag_t<std::runtime_error>{}, [] (auto const& e) {
+  ///       LOG(INFO) << "std::runtime_error: " << e.what();
+  ///       return -1; // or makeFuture<int>(-1) or makeSemiFuture<int>(-1)
 
     folly::collectAll(futures)
         .via(&threadPool)

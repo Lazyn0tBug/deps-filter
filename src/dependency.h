@@ -21,6 +21,7 @@
 
 #include "dep_types.h"
 #include "utils.h"
+
 #include <exception>
 
 void print_dependency(const Dependency& dependency)
@@ -166,8 +167,8 @@ Dep_Vec extract_all_dependencies(const std::vector< std::string >& pom_files)
     std::vector< folly::SemiFuture< Dep_Vec > > futures;
     folly::CPUThreadPoolExecutor                thread_pool(4);
 
-    std::mutex              mutex;
-    Dep_Vec                 all_dependencies;
+    std::mutex mutex;
+    Dep_Vec    all_dependencies;
 
     for (const auto& file : pom_files)
     {
@@ -188,14 +189,16 @@ Dep_Vec extract_all_dependencies(const std::vector< std::string >& pom_files)
             {
                 for (auto dependencies : try_dependencies)
                 {
-                        std::lock_guard< std::mutex > lock(mutex);
-                        all_dependencies =
-                            combine_vec(dependencies.value(), all_dependencies);
+                    std::lock_guard< std::mutex > lock(mutex);
+                    all_dependencies =
+                        combine_vec(dependencies.value(), all_dependencies);
                 }
-            }).thenError(
-                     folly::tag_t<std::exception>{},[&](auto) {
-                std::cout << "err" << std::endl;
-                })
+            })
+        .thenError(folly::tag_t< std::exception > {},
+                   [&](const std::exception& e)
+                   {
+                       logger->error("Error is {}", e.what());
+                   })
         .wait();
 
     logger->info("there are {} dependencies after unique",
@@ -323,7 +326,7 @@ void export_file(const std::pair< Dep_Vec, Dep_Vec >& dep_vecs,
     std::string project_name = directory;
     std::erase(project_name, separator);
     std::string dest_filename =
-        directory + "/统一技术栈使用情况说明-"+ project_name + "." +            format;
+        directory + "/统一技术栈使用情况说明-"+ project_name + "." +             format;
  
 
 
