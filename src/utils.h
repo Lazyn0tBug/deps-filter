@@ -92,7 +92,7 @@ Dep_Vec combine_vec(Dep_Vec src, Dep_Vec dest)
     //                   {
     //                       return a > b;
     //                   });
-    std::sort(std::execution::par_unseq, dest.begin(), dest.end());
+    std::sort(std::execution::par, dest.begin(), dest.end());
     dest.erase(std::ranges::unique(dest).begin(), dest.end());
     return dest;
 } /* -----  end of function combine_vec  ----- */
