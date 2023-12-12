@@ -103,14 +103,14 @@ Dep_Vec extract_dependencies_from_file(const std::string& file_path)
     return dependencies;
 }
 
+
 /* 
  * ===  FUNCTION  ======================================================================
  *         Name:  extract_all_dependencies
  *  Description:  
  * =====================================================================================
  */
-
-Dep_Vec extract_all_dependencies(const std::vector< std::string >& pom_files)
+Dep_Vec extract_all_dependencies_by_future(const std::vector< std::string >& pom_files)
 {
     std::vector< folly::SemiFuture< Dep_Vec > > futures;
     folly::CPUThreadPoolExecutor                thread_pool(4);
@@ -151,6 +151,26 @@ Dep_Vec extract_all_dependencies(const std::vector< std::string >& pom_files)
 
     logger->info("there are {} dependencies after unique",
                  all_dependencies.size());
+    return all_dependencies;
+}
+
+/* 
+ * ===  FUNCTION  ======================================================================
+ *         Name:  extract_all_dependencies
+ *  Description:  extract all dependencies from files using difference mode
+ * =====================================================================================
+ */
+Dep_Vec extract_all_dependencies(const std::vector< std::string >& pom_files, CurrencyMode currency_mode) {
+
+    Dep_Vec all_dependencies;
+    switch ( currency_mode ) {
+    case CurrencyMode::folly_future:	
+        all_dependencies=extract_all_dependencies_by_future(pom_files);
+        break;
+
+    default:	
+        break;
+    }				/* -----  end switch  ----- */
     return all_dependencies;
 }
 

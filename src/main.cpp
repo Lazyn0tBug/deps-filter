@@ -70,7 +70,7 @@ int main(int argc, char* argv[])
     // collect all pom files
     std::vector< std::string > pom_files = find_pom_files(include);
     // extract all dependencies from pom files
-    Dep_Vec all_dependencies = extract_all_dependencies(pom_files);
+    Dep_Vec all_dependencies = extract_all_dependencies(pom_files, CurrencyMode::folly_future);
 
     // Add your blacklist items here
     Filter_Vec filter_list_vec = import_filter();

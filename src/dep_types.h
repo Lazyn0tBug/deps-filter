@@ -58,6 +58,16 @@
 
 extern std::shared_ptr< spdlog::async_logger > logger;
 
+enum class CurrencyMode
+{
+    stdthreads,
+    stdasync,
+    std_coro,
+    boost_thread_pool,
+    folly_thread_pool,
+    folly_future,
+    folly_coro
+};				/* ----------  end of enum CurrencyMode  ---------- */
 // #define QUILL_ROOT_LOGGER_ONLY
 
 /* 
