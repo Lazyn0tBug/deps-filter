@@ -22,9 +22,9 @@
 #include "dep_types.h"
 #include "utils.h"
 
-std::vector< std::string > find_pom_files(const std::string& input_directory)
+Files_Vec find_pom_files(const std::string& input_directory)
 {
-    std::vector< std::string > pom_files;
+    Files_Vec pom_files;
     for (const auto& entry :
          std::filesystem::recursive_directory_iterator(input_directory))
     {
@@ -70,12 +70,12 @@ std::vector< std::string > import_filter()
  *  Description:  
  * =====================================================================================
  */
-void export_xlsx_file(const std::pair< Dep_Vec, Dep_Vec >& dep_vecs,
+void export_xlsx_file(const std::pair< Deps_Vec, Deps_Vec >& dep_vecs,
                       const std::string&                   directory,
                       const std::string&                   dest_filename)
 {
-    Dep_Vec new_dep_vec       = dep_vecs.first;
-    Dep_Vec confirmed_dep_vec = dep_vecs.second;
+    Deps_Vec new_dep_vec       = dep_vecs.first;
+    Deps_Vec confirmed_dep_vec = dep_vecs.second;
 
     SheetData_Vec              new_dep_data, confirmed_dep_data;
     std::vector< std::string > new_banner = {"group_id", "artifact_id",
@@ -144,7 +144,7 @@ void export_xlsx_file(const std::pair< Dep_Vec, Dep_Vec >& dep_vecs,
  *  Description: export dependencies to files: xlsx, csv, or others 
  * =====================================================================================
  */
-void export_file(const std::pair< Dep_Vec, Dep_Vec >& dep_vecs,
+void export_file(const std::pair< Deps_Vec, Deps_Vec >& dep_vecs,
                  const std::string&                   directory,
                  const std::string&                   format = "xlsx")
 {

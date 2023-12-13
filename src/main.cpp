@@ -18,8 +18,8 @@
 
 #include "dep_types.h"
 #include "dependency.h"
-#include "utils.h"
 #include "file_utils.h"
+#include "utils.h"
 
 // Configure folly to enable INFO+ messages, and everything else to
 // enable WARNING+.
@@ -42,16 +42,16 @@ int main(int argc, char* argv[])
     // 使用当前路径为include的默认参数，
     // 使用csv为format的默认参数，
     // 使用当前路径下的filtered.xlsx为output的默认参数
+    std::string default_mode(magic_enum::enum_name(CurrencyMode::folly_future));
 
     int                     opt;
     po::options_description desc("Allowed options");
-    desc.add_options()("help", "produce help message")(
-        "include", po::value< std::string >()->default_value(current_path),
-        "set input directory")(
-        "format", po::value< std::string >()->default_value("xlsx"),
-        "set output format")(
-        "output", po::value< std::string >()->default_value(current_path),
-        "set filter file");
+    desc.add_options()
+        ("help", "produce help message")
+        ("include", po::value< std::string >()->default_value(current_path), "set input directory")
+        ("format", po::value< std::string >()->default_value("xlsx"), "set output format")
+        ("output", po::value< std::string >()->default_value(current_path), "set filter file")
+        ("mode", po::value< std::string >()->default_value(default_mode), "set async mode");
 
     po::variables_map vm;
     po::store(po::parse_command_line(argc, argv, desc), vm);
@@ -66,16 +66,18 @@ int main(int argc, char* argv[])
     std::string include = vm["include"].as< std::string >();
     std::string format  = vm["format"].as< std::string >();
     std::string output  = vm["output"].as< std::string >();
+    auto        mode    = magic_enum::enum_cast< CurrencyMode >(
+        vm["mode"].as< std::string >(), magic_enum::case_insensitive).value_or(CurrencyMode::folly_future);
 
     // collect all pom files
-    std::vector< std::string > pom_files = find_pom_files(include);
+    Files_Vec pom_files = find_pom_files(include);
     // extract all dependencies from pom files
-    Dep_Vec all_dependencies = extract_all_dependencies(pom_files, CurrencyMode::folly_future);
+    Deps_Vec all_dependencies = extract_all_dependencies(pom_files, mode);
 
     // Add your blacklist items here
-    Filter_Vec filter_list_vec = import_filter();
+    Filters_Vec filter_list_vec = import_filter();
     // filter dependencies, partition_copy to two dependencies: new_deps and confirmed_deps
-    std::pair< Dep_Vec, Dep_Vec > filtered_dependencies_vec =
+    std::pair< Deps_Vec, Deps_Vec > filtered_dependencies_vec =
         filter_dependencies(all_dependencies, filter_list_vec);
 
     std::cout << std::endl;

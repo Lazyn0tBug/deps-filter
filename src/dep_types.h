@@ -39,6 +39,7 @@
 #include <folly/futures/Future.h>
 #include <format>
 #include <future>
+#include <magic_enum.hpp>
 // #include <folly/init/Init.h>
 #include <algorithm>
 #include <filesystem>
@@ -67,7 +68,8 @@ enum class CurrencyMode
     folly_thread_pool,
     folly_future,
     folly_coro
-};				/* ----------  end of enum CurrencyMode  ---------- */
+}; /* ----------  end of enum CurrencyMode  ---------- */
+
 // #define QUILL_ROOT_LOGGER_ONLY
 
 /* 
@@ -131,10 +133,10 @@ struct Dependency
         }
 };
 
-
-using Dep_Vec       = std::vector< Dependency >;
-using Filter_Vec    = std::vector< std::string >;
-using SheetData_Vec = std::vector< Filter_Vec >;
+using Deps_Vec      = std::vector< Dependency >;
+using Filters_Vec   = std::vector< std::string >;
+using Files_Vec     = std::vector< std::string >;
+using SheetData_Vec = std::vector< Filters_Vec >;
 
 inline bool eq_dependency(Dependency dep1, Dependency dep2)
 {
@@ -153,7 +155,7 @@ void print_dependency(const Dependency& dependency)
  *  Description: print the std::vector<dependency>
  * =====================================================================================
  */
-void print_dependencies(const Dep_Vec& dependencies)
+void print_dependencies(const Deps_Vec& dependencies)
 {
     std::string dep_buf;
     std::ranges::for_each(dependencies,

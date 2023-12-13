@@ -43,9 +43,9 @@ Dependency extract_dependencies_from_node(pugi::xml_node dependency)
  *  Description:  extract dependencies from pom file
  * =====================================================================================
  */
-Dep_Vec extract_dependencies_from_file(const std::string& file_path)
+Deps_Vec extract_dependencies_from_file(const std::string& file_path)
 {
-    Dep_Vec            dependencies;
+    Deps_Vec           dependencies;
     pugi::xml_document doc;
 
     if (!std::filesystem::exists(file_path))
@@ -103,20 +103,61 @@ Dep_Vec extract_dependencies_from_file(const std::string& file_path)
     return dependencies;
 }
 
-
 /* 
  * ===  FUNCTION  ======================================================================
- *         Name:  extract_all_dependencies
+ *         Name:  extract_all_dependencies_by_pool
  *  Description:  
  * =====================================================================================
  */
-Dep_Vec extract_all_dependencies_by_future(const std::vector< std::string >& pom_files)
+Deps_Vec extract_all_dependencies_by_folly_pool(const Files_Vec& pom_files)
 {
-    std::vector< folly::SemiFuture< Dep_Vec > > futures;
-    folly::CPUThreadPoolExecutor                thread_pool(4);
+    // boost::asio::thread_pool pool(4);
+    folly::CPUThreadPoolExecutor thread_pool(4);
+
+    std::mutex               mutex;
+    std::condition_variable  cv;
+    std::queue< Dependency > dependencies;
+    Deps_Vec                 all_dependencies;
+
+    for (const auto& file : pom_files)
+    {
+        thread_pool.add(
+            [&]
+            {
+                Deps_Vec dependencies = extract_dependencies_from_file(file);
+                {
+                    std::lock_guard< std::mutex > lock(mutex);
+                    all_dependencies =
+                        combine_vec(dependencies, all_dependencies);
+                    logger->debug("insert {} items from {} to dependencies",
+                                  dependencies.size(), file);
+                    cv.notify_one();
+                }
+            });
+        // boost::asio::post(
+        //     pool,
+    }
+
+    thread_pool.join();
+
+    logger->info("there are {} dependencies after unique",
+                 all_dependencies.size());
+    return all_dependencies;
+} /* -----  end of function extract_all_dependencies_by_folly_pool  ----- */
+
+/* 
+ * ===  FUNCTION  ======================================================================
+ *         Name:  extract_all_dependencies_by_future
+ *  Description:  
+ * =====================================================================================
+ */
+Deps_Vec extract_all_dependencies_by_future(const Files_Vec& pom_files)
+{
+    std::vector< folly::SemiFuture< Deps_Vec > > futures;
+    folly::CPUThreadPoolExecutor                 thread_pool(4);
 
     std::mutex mutex;
-    Dep_Vec    all_dependencies;
+    Deps_Vec   all_dependencies;
 
     for (const auto& file : pom_files)
     {
@@ -133,7 +174,7 @@ Dep_Vec extract_all_dependencies_by_future(const std::vector< std::string >& pom
     folly::collectAll(futures)
         .via(&thread_pool)
         .thenValue(
-            [&](std::vector< folly::Try< Dep_Vec > >&& try_dependencies)
+            [&](std::vector< folly::Try< Deps_Vec > >&& try_dependencies)
             {
                 for (auto dependencies : try_dependencies)
                 {
@@ -160,17 +201,25 @@ Dep_Vec extract_all_dependencies_by_future(const std::vector< std::string >& pom
  *  Description:  extract all dependencies from files using difference mode
  * =====================================================================================
  */
-Dep_Vec extract_all_dependencies(const std::vector< std::string >& pom_files, CurrencyMode currency_mode) {
+Deps_Vec extract_all_dependencies(const Files_Vec& pom_files,
+                                  CurrencyMode     currency_mode)
+{
+    Deps_Vec all_dependencies;
+    switch (currency_mode)
+    {
+        case CurrencyMode::folly_future:
+            all_dependencies = extract_all_dependencies_by_future(pom_files);
+            break;
 
-    Dep_Vec all_dependencies;
-    switch ( currency_mode ) {
-    case CurrencyMode::folly_future:	
-        all_dependencies=extract_all_dependencies_by_future(pom_files);
-        break;
+        case CurrencyMode::folly_thread_pool:
+            all_dependencies =
+                extract_all_dependencies_by_folly_pool(pom_files);
+            break;
 
-    default:	
-        break;
-    }				/* -----  end switch  ----- */
+        default:
+            all_dependencies = extract_all_dependencies_by_future(pom_files);
+            break;
+    } /* -----  end switch  ----- */
     return all_dependencies;
 }
 
@@ -180,11 +229,10 @@ Dep_Vec extract_all_dependencies(const std::vector< std::string >& pom_files, Cu
  *  Description:  
  * =====================================================================================
  */
-std::pair< Dep_Vec, Dep_Vec > filter_dependencies(
-    const Dep_Vec&                    all_dependencies,
-    const std::vector< std::string >& filter_list_vec)
+std::pair< Deps_Vec, Deps_Vec > filter_dependencies(
+    const Deps_Vec& all_dependencies, const Filters_Vec& filter_list_vec)
 {
-    Dep_Vec new_deps, confirmed_deps;
+    Deps_Vec new_deps, confirmed_deps;
     // std::partition_copy(
     //     all_dependencies.begin(), all_dependencies.end(),
     std::ranges::partition_copy(
@@ -205,6 +253,5 @@ std::pair< Dep_Vec, Dep_Vec > filter_dependencies(
                  new_deps.size(), confirmed_deps.size());
     return result;
 }
-
 
 #endif /* ----- #ifndef DEPENDENCY_INC  ----- */
