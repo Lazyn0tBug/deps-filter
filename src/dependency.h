@@ -197,6 +197,46 @@ Deps_Vec extract_all_dependencies_by_future(const Files_Vec& pom_files)
 
 /* 
  * ===  FUNCTION  ======================================================================
+ *         Name:  extract_all_dependencies_by_thread_pool
+ *  Description:  
+ * =====================================================================================
+ */
+Deps_Vec extract_all_dependencies_by_thread_pool(const Files_Vec& pom_files)
+{
+    boost::asio::thread_pool pool(4);
+
+    std::mutex               mutex;
+    std::condition_variable  cv;
+    std::queue< Dependency > dependencies;
+    Deps_Vec                 all_dependencies;
+
+    for (const auto& file : pom_files)
+    {
+        boost::asio::post(
+            pool,
+            [&]()
+            {
+                Deps_Vec dependencies = extract_dependencies_from_file(file);
+                {
+                    std::lock_guard< std::mutex > lock(mutex);
+                    all_dependencies =
+                        combine_vec(dependencies, all_dependencies);
+                    logger->debug("insert {} items from {} to dependencies",
+                                  dependencies.size(), file);
+                    cv.notify_one();
+                }
+            });
+    }
+
+    pool.join();
+
+    logger->info("there are {} dependencies after unique",
+                 all_dependencies.size());
+    return all_dependencies;
+} /* -----  end of function extract_all_dependencies_by_thread_pool  ----- */
+
+/* 
+ * ===  FUNCTION  ======================================================================
  *         Name:  extract_all_dependencies
  *  Description:  extract all dependencies from files using difference mode
  * =====================================================================================
@@ -214,6 +254,11 @@ Deps_Vec extract_all_dependencies(const Files_Vec& pom_files,
         case CurrencyMode::folly_thread_pool:
             all_dependencies =
                 extract_all_dependencies_by_folly_pool(pom_files);
+            break;
+
+        case CurrencyMode::boost_thread_pool:
+            all_dependencies =
+                extract_all_dependencies_by_thread_pool(pom_files);
             break;
 
         default:
