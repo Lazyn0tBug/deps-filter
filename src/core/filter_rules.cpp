@@ -5,11 +5,12 @@
 #include <algorithm>
 #include <fmt/format.h>
 #include <fstream>
-#include <iterator>
 #include <map>
 #include <spdlog/spdlog.h>
 #include <stdexcept>
 #include <tuple>
+#include <utility>
+#include <vector>
 
 namespace deps_filter
 {
@@ -95,9 +96,8 @@ FilterRules load_filter_rules(const std::filesystem::path& filter_file)
     FilterRules rules;
     std::size_t invalid = 0;
     // (exclude, group, artifact) -> first line, to find repeated rules
-    std::map< std::tuple< bool, std::string, std::string >, std::size_t >
-                seen;
-    std::string line;
+    std::map< std::tuple< bool, std::string, std::string >, std::size_t > seen;
+    std::string                                                           line;
     std::size_t line_number = 0;
     while (std::getline(in, line))
     {
@@ -119,7 +119,7 @@ FilterRules load_filter_rules(const std::filesystem::path& filter_file)
         }
         try
         {
-            FilterRule rule = parse_filter_rule(text, line_number);
+            FilterRule rule              = parse_filter_rule(text, line_number);
             const auto [first, inserted] = seen.try_emplace(
                 {rule.exclude, rule.group, rule.artifact}, line_number);
             if (!inserted)
@@ -152,8 +152,7 @@ FilterRules load_filter_rules(const std::filesystem::path& filter_file)
                      "reported as new",
                      name);
     }
-    spdlog::info("loaded {} filter rules ({} exclusions) from {}",
-                 rules.size(),
+    spdlog::info("loaded {} filter rules ({} exclusions) from {}", rules.size(),
                  std::ranges::count_if(rules, &FilterRule::exclude), name);
     return rules;
 }
@@ -199,9 +198,12 @@ bool rule_matches(const FilterRule& rule, const Dependency& dependency)
 const FilterRule* deciding_rule(const FilterRules& rules,
                                 const Dependency&  dependency)
 {
-    const auto last = std::ranges::find_if(
-        rules.rbegin(), rules.rend(), [&dependency](const FilterRule& rule)
-        { return rule_matches(rule, dependency); });
+    const auto last =
+        std::ranges::find_if(rules.rbegin(), rules.rend(),
+                             [&dependency](const FilterRule& rule)
+                             {
+                                 return rule_matches(rule, dependency);
+                             });
     return last == rules.rend() ? nullptr : &*last;
 }
 
@@ -209,16 +211,88 @@ FilteredDependencies filter_dependencies(const DependencyList& dependencies,
                                          const FilterRules&    rules)
 {
     FilteredDependencies result;
-    std::ranges::partition_copy(
-        dependencies, std::back_inserter(result.new_deps),
-        std::back_inserter(result.confirmed_deps),
-        [&rules](const Dependency& dep)
+    for (const Dependency& dep : dependencies)
+    {
+        const FilterRule* rule = deciding_rule(rules, dep);
+        if (rule == nullptr || rule->exclude)
         {
-            const FilterRule* rule = deciding_rule(rules, dep);
-            return rule == nullptr || rule->exclude;
-        });
+            result.new_deps.push_back(dep);
+        } else
+        {
+            result.confirmed_deps.push_back({dep, rule->to_string()});
+        }
+    }
     spdlog::info("{} new dependencies, {} confirmed by filter rules",
                  result.new_deps.size(), result.confirmed_deps.size());
     return result;
+}
+
+namespace
+{
+bool confirms(const FilterRule* rule)
+{
+    return rule != nullptr && !rule->exclude;
+}
+
+std::string describe(const FilterRule& rule)
+{
+    return fmt::format("{} {} on line {}", rule.exclude ? "exclusion" : "rule",
+                       rule.to_string(), rule.line);
+}
+}  // namespace
+
+RuleAudit audit_rules(const FilterRules&    rules,
+                      const DependencyList& dependencies)
+{
+    // the same rules, lower-cased, at the same indexes
+    FilterRules folded = rules;
+    for (FilterRule& rule : folded)
+    {
+        rule.group    = to_lower(std::move(rule.group));
+        rule.artifact = to_lower(std::move(rule.artifact));
+    }
+
+    RuleAudit                  audit;
+    std::vector< std::size_t > decided(rules.size(), 0);
+    for (const Dependency& dep : dependencies)
+    {
+        const FilterRule* exact = deciding_rule(rules, dep);
+        if (exact != nullptr)
+        {
+            ++decided[static_cast< std::size_t >(exact - rules.data())];
+        }
+
+        const FilterRule* loose = deciding_rule(
+            folded, {to_lower(dep.group_id), to_lower(dep.artifact_id)});
+        if (confirms(exact) == confirms(loose))
+        {
+            continue;
+        }
+        // an exact match also matches ignoring case, so loose is set here
+        const FilterRule& other =
+            rules[static_cast< std::size_t >(loose - folded.data())];
+        ++audit.case_only;
+        if (confirms(loose))
+        {
+            spdlog::warn("{} is new, but {} would confirm it if case were "
+                         "ignored; rules are case-sensitive",
+                         dep.to_string(), describe(other));
+        } else
+        {
+            spdlog::warn("{} is confirmed by {}, but {} would make it new if "
+                         "case were ignored; rules are case-sensitive",
+                         dep.to_string(), describe(*exact), describe(other));
+        }
+    }
+
+    for (std::size_t i = 0; i < rules.size(); ++i)
+    {
+        if (decided[i] == 0)
+        {
+            ++audit.unused;
+            spdlog::info("{} decided no dependency", describe(rules[i]));
+        }
+    }
+    return audit;
 }
 }  // namespace deps_filter

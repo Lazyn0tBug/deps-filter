@@ -64,10 +64,23 @@ struct PomResult
 
 using PomResultList = std::vector< PomResult >;
 
+/* A dependency a filter rule confirmed, with that rule as written. */
+struct ConfirmedDependency
+{
+        Dependency  dependency;
+        std::string rule;
+
+        bool operator==(const ConfirmedDependency &) const = default;
+};
+
+using ConfirmedList = std::vector< ConfirmedDependency >;
+
 /* The two halves of the report. */
 struct FilteredDependencies
 {
-        DependencyList new_deps;        // no rule, or an exclusion, decides it
-        DependencyList confirmed_deps;  // a rule that is not an exclusion decides it
+        // no rule, or an exclusion, decides these
+        DependencyList new_deps;
+        // a rule that is not an exclusion decides these
+        ConfirmedList confirmed_deps;
 };
 }  // namespace deps_filter

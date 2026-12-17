@@ -49,7 +49,8 @@ TEST_CASE("write_report writes both sheets into a new directory")
     TempDir                    dir;
     const FilteredDependencies filtered {
         .new_deps       = {{"com.google.guava", "guava"}, {"io.netty", "netty"}},
-        .confirmed_deps = {{"org.springframework", "spring-core"}}};
+        .confirmed_deps = {
+            {{"org.springframework", "spring-core"}, "org.springframework*:*"}}};
     const fs::path out = dir / "报表/out";
 
     const fs::path file = write_report(filtered, dir / "shop", out, "xlsx");
@@ -71,7 +72,10 @@ TEST_CASE("write_report writes both sheets into a new directory")
 
     const xlnt::worksheet confirmed = wb.sheet_by_index(1);
     CHECK(confirmed.title() == "已确认依赖列表");
+    CHECK(confirmed.cell("C1").to_string() == "匹配规则");
     CHECK(confirmed.cell("B2").to_string() == "spring-core");
+    CHECK(confirmed.cell("C2").to_string() == "org.springframework*:*");
+    CHECK_FALSE(confirmed.has_cell(xlnt::cell_reference("A3")));
 }
 
 TEST_CASE("write_report rejects a format it cannot write")

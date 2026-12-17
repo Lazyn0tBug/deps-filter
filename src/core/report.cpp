@@ -15,9 +15,8 @@ namespace deps_filter
 {
 namespace
 {
-void write_sheet(xlnt::worksheet                        sheet,
-                 const std::vector< std::string_view >& header,
-                 const DependencyList&                  dependencies)
+void write_header(xlnt::worksheet                        sheet,
+                  const std::vector< std::string_view >& header)
 {
     for (std::size_t col = 0; col < header.size(); ++col)
     {
@@ -26,17 +25,18 @@ void write_sheet(xlnt::worksheet                        sheet,
                 static_cast< xlnt::column_t::index_t >(col + 1), 1))
             .value(std::string(header[col]));
     }
-    xlnt::row_t row = 2;
-    for (const auto& dependency : dependencies)
-    {
-        sheet.cell(xlnt::cell_reference(1, row)).value(dependency.group_id);
-        sheet.cell(xlnt::cell_reference(2, row)).value(dependency.artifact_id);
-        ++row;
-    }
+}
+
+void write_coordinate(xlnt::worksheet sheet, xlnt::row_t row,
+                      const Dependency& dependency)
+{
+    sheet.cell(xlnt::cell_reference(1, row)).value(dependency.group_id);
+    sheet.cell(xlnt::cell_reference(2, row)).value(dependency.artifact_id);
 }
 
 /* Sheet 1: new dependencies, with empty columns for the compliance note and
- * the check result; sheet 2: confirmed dependencies. */
+ * the check result; sheet 2: confirmed dependencies and the rule that
+ * confirmed each. */
 void write_xlsx(const FilteredDependencies&  filtered,
                 const std::filesystem::path& dest_file)
 {
@@ -44,14 +44,25 @@ void write_xlsx(const FilteredDependencies&  filtered,
 
     xlnt::worksheet new_sheet = wb.active_sheet();
     new_sheet.title("未知依赖列表说明");
-    write_sheet(new_sheet,
-                {"group_id", "artifact_id", "符合性说明", "检查结果"},
-                filtered.new_deps);
+    write_header(new_sheet,
+                 {"group_id", "artifact_id", "符合性说明", "检查结果"});
+    xlnt::row_t row = 2;
+    for (const Dependency& dependency : filtered.new_deps)
+    {
+        write_coordinate(new_sheet, row++, dependency);
+    }
 
     xlnt::worksheet confirmed_sheet = wb.create_sheet();
     confirmed_sheet.title("已确认依赖列表");
-    write_sheet(confirmed_sheet, {"group_id", "artifact_id"},
-                filtered.confirmed_deps);
+    write_header(confirmed_sheet, {"group_id", "artifact_id", "匹配规则"});
+    row = 2;
+    for (const ConfirmedDependency& confirmed : filtered.confirmed_deps)
+    {
+        write_coordinate(confirmed_sheet, row, confirmed.dependency);
+        confirmed_sheet.cell(xlnt::cell_reference(3, row))
+            .value(confirmed.rule);
+        ++row;
+    }
 
     // open the stream ourselves: std::ofstream takes the wide path on
     // Windows, so non-ASCII directories work

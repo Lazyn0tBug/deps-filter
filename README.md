@@ -79,7 +79,10 @@ Windows the command line is read as Unicode, so paths in any language work
 regardless of the system code page.
 
 The report is `统一技术栈使用情况说明-<project>.xlsx`, `<project>` being the
-last component of the include directory. Directories `target`, `node_modules`,
+last component of the include directory. Its first sheet lists the new
+dependencies with empty `符合性说明` and `检查结果` columns to fill in; the
+second lists the confirmed ones, each with the rule that confirmed it
+(`匹配规则`). Directories `target`, `node_modules`,
 `.git`, `.svn`, `.hg`, `.idea`, `.gradle` are not searched.
 
 ### Filter rules
@@ -110,6 +113,11 @@ org.apache.commons:*
   any artifactId sharing a word and so allowed far too much; they cannot be
   converted automatically, since they say nothing about the groupId. A rule
   that repeats an earlier one is logged as a warning.
+- After filtering, each rule that decided no dependency is logged (info: it
+  matched nothing here, or a later rule always overrode it), and each
+  dependency that would be decided the other way if case were ignored is
+  logged as a warning, since that is usually a typo in the rule file. The
+  summary gives both counts.
 
 Exit codes: `0` report written and every pom read; `1` failure, no report;
 `2` bad command line; `3` report written but incomplete: some pom files could not be read, or some

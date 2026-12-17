@@ -170,6 +170,7 @@ int run(const Options& options)
     const DependencyList dependencies = merge_dependencies(results);
     const FilteredDependencies filtered =
         filter_dependencies(dependencies, rules);
+    const RuleAudit audit     = audit_rules(rules, dependencies);
     const long long filter_ms = clock.lap();
 
     const auto report =
@@ -184,6 +185,10 @@ int run(const Options& options)
     spdlog::info("summary: {} unique dependencies: {} new, {} confirmed",
                  dependencies.size(), filtered.new_deps.size(),
                  filtered.confirmed_deps.size());
+    spdlog::info("summary: {} filter rules: {} decided no dependency, {} "
+                 "dependencies would be decided the other way if case were "
+                 "ignored",
+                 rules.size(), audit.unused, audit.case_only);
     spdlog::info("summary: {} ms in all: rules and directory walk {} ms, "
                  "reading {} ms, merging and filtering {} ms, report {} ms",
                  total.lap(), walk_ms, read_ms, filter_ms, report_ms);

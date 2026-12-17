@@ -96,12 +96,22 @@ deps_filter_cli_test(old_filter_format EXIT 1 REPORT OFF LOG
            "old-filter\\.ini:3: 'spring-boot' is not groupId:artifactId"
            "has 2 invalid rules")
 
+# a rule that differs from the pom only in case: warned about, the run
+# still succeeds and the dependency stays new
+deps_filter_cli_test(rule_case_mismatch EXIT 0 REPORT ON LOG
+    ARGS -i "${_data}/项目" -o "${CMAKE_CURRENT_BINARY_DIR}/cli/rule_case_mismatch"
+         -f "${_data}/case-filter.ini"
+    EXPECT "\\[warning\\] .*org\\.springframework:spring-core is new, but rule org\\.Springframework:\\* on line 1 would confirm it if case were ignored"
+           "summary: 3 unique dependencies: 3 new, 0 confirmed"
+           "summary: 1 filter rules: 1 decided no dependency, 1 dependencies would be decided the other way")
+
 # a clean tree under a non-ASCII path: exit 0, complete report
 deps_filter_cli_test(clean EXIT 0 REPORT ON LOG
     ARGS -i "${_data}/项目" -o "${CMAKE_CURRENT_BINARY_DIR}/cli/clean"
          -f "${_filter}"
     EXPECT "summary: 2 pom files: 2 read cleanly"
            "summary: 3 unique dependencies: 2 new, 1 confirmed"
+           "summary: 1 filter rules: 0 decided no dependency, 0 dependencies would be decided the other way"
            "说明-项目\\.xlsx is complete"
     REJECT "\\[warning\\]" "\\[error\\]")
 # option values are case-insensitive
@@ -126,5 +136,6 @@ foreach(_mode IN LISTS _modes)
                "\\[error\\]"
                "broken[/\\\\]pom\\.xml: cannot read: XML parse error"
                "not in the report: [^(]*broken[/\\\\]pom\\.xml \\("
-               "is incomplete: 1 pom files could not be read, 0 places not searched")
+               "is incomplete: 1 pom files could not be read, 0 places not searched"
+               "rule org\\.springframework\\*:\\* on line 2 decided no dependency")
 endforeach()
