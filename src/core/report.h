@@ -26,11 +26,12 @@ bool is_supported_format(std::string_view format);
 
 /*
  * Write the report into output_directory, creating it when needed, and
- * return its path. Throws std::invalid_argument for an unsupported format
+ * return its path. `origins` gives the 来源 column (where each dependency
+ * was declared); a dependency it lacks gets an empty cell. Throws std::invalid_argument for an unsupported format
  * and std::runtime_error when the file cannot be written.
  */
 std::filesystem::path write_report(
-    const FilteredDependencies&  filtered,
+    const FilteredDependencies&  filtered, const OriginIndex& origins,
     const std::filesystem::path& input_directory,
     const std::filesystem::path& output_directory, std::string_view format);
 }  // namespace deps_filter

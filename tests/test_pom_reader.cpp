@@ -10,6 +10,20 @@ using deps_filter::test::pom_with;
 using deps_filter::test::TempDir;
 using deps_filter::test::write_file;
 
+namespace
+{
+/* The coordinates of a result's entries, in order. */
+DependencyList coordinates(const PomResult& result)
+{
+    DependencyList list;
+    for (const auto& entry : result.entries)
+    {
+        list.push_back(entry.dependency);
+    }
+    return list;
+}
+}  // namespace
+
 TEST_CASE("read_pom_file reads all four sections")
 {
     TempDir dir;
@@ -38,14 +52,77 @@ TEST_CASE("read_pom_file reads all four sections")
     CHECK(result.status == PomStatus::read);
     CHECK(result.clean());
     CHECK(result.error.empty());
-    CHECK(result.dependencies ==
-          DependencyList {
-              {"org.slf4j", "slf4j-api"},  // trimmed
-              {"com.google.guava", "guava"},
+    CHECK(result.entries ==
+          PomEntryList {
+              {{"org.slf4j", "slf4j-api"},  // trimmed
+               {"", PomSection::dependencies}},
+              {{"com.google.guava", "guava"},
+               {"", PomSection::dependency_management}},
               // Maven's implicit group of a plugin
-              {"org.apache.maven.plugins", "maven-compiler-plugin"},
-              {"org.codehaus.mojo", "exec-maven-plugin"},
+              {{"org.apache.maven.plugins", "maven-compiler-plugin"},
+               {"", PomSection::plugins}},
+              {{"org.codehaus.mojo", "exec-maven-plugin"},
+               {"", PomSection::plugin_management}},
           });
+}
+
+TEST_CASE("read_pom_file reads every profile, active or not")
+{
+    TempDir dir;
+    write_file(dir / "pom.xml", R"(<project>
+  <dependencies>
+    <dependency><groupId>g</groupId><artifactId>main</artifactId></dependency>
+  </dependencies>
+  <profiles>
+    <profile>
+      <id> dev </id>
+      <dependencies>
+        <dependency><groupId>g</groupId><artifactId>dev-only</artifactId></dependency>
+      </dependencies>
+      <build><plugins><plugin><artifactId>maven-jar-plugin</artifactId></plugin></plugins></build>
+    </profile>
+    <profile>
+      <activation><activeByDefault>true</activeByDefault></activation>
+      <dependencyManagement><dependencies>
+        <dependency><groupId>g</groupId><artifactId>managed</artifactId></dependency>
+      </dependencies></dependencyManagement>
+      <build><pluginManagement><plugins>
+        <plugin><groupId>p</groupId><artifactId>managed-plugin</artifactId></plugin>
+      </plugins></pluginManagement></build>
+    </profile>
+  </profiles>
+</project>)");
+    const PomResult result = read_pom_file(dir / "pom.xml");
+    CHECK(result.clean());
+    CHECK(result.entries ==
+          PomEntryList {
+              {{"g", "main"}, {"", PomSection::dependencies}},
+              {{"g", "dev-only"}, {"dev", PomSection::dependencies}},
+              {{"org.apache.maven.plugins", "maven-jar-plugin"},
+               {"dev", PomSection::plugins}},
+              // a profile without <id> is Maven's "default"
+              {{"g", "managed"},
+               {"default", PomSection::dependency_management}},
+              {{"p", "managed-plugin"},
+               {"default", PomSection::plugin_management}},
+          });
+}
+
+TEST_CASE("Origin::to_string names the section and the profile")
+{
+    CHECK(Origin {"", PomSection::dependencies}.to_string() ==
+          "dependencies");
+    CHECK(Origin {"", PomSection::dependency_management}.to_string() ==
+          "dependencyManagement");
+    CHECK(Origin {"dev", PomSection::plugins}.to_string() ==
+          "profile:dev/plugins");
+    CHECK(Origin {"ci", PomSection::plugin_management}.to_string() ==
+          "profile:ci/pluginManagement");
+    // outside profiles sorts first, then by section
+    CHECK(Origin {"", PomSection::plugins} <
+          Origin {"a", PomSection::dependencies});
+    CHECK(Origin {"", PomSection::dependencies} <
+          Origin {"", PomSection::dependency_management});
 }
 
 TEST_CASE("read_pom_file keeps a missing groupId, skips a missing "
@@ -60,7 +137,7 @@ TEST_CASE("read_pom_file keeps a missing groupId, skips a missing "
     const PomResult result = read_pom_file(dir / "pom.xml");
     CHECK(result.status == PomStatus::read);
     CHECK_FALSE(result.clean());
-    CHECK(result.dependencies == DependencyList {{"", "lonely"}});
+    CHECK(coordinates(result) == DependencyList {{"", "lonely"}});
     REQUIRE(result.warnings.size() == 2);
     CHECK(result.warnings[0].find("lonely") != std::string::npos);
     CHECK(result.warnings[1].find("without artifactId") != std::string::npos);
@@ -73,7 +150,7 @@ TEST_CASE("read_pom_file: a non-pom XML is skipped, not failed")
     const PomResult result = read_pom_file(dir / "checkstyle-pom-rules.xml");
     CHECK(result.status == PomStatus::not_a_pom);
     CHECK_FALSE(result.failed());
-    CHECK(result.dependencies.empty());
+    CHECK(result.entries.empty());
     CHECK(result.error.find("<settings>") != std::string::npos);
 }
 
@@ -83,7 +160,7 @@ TEST_CASE("read_pom_file: broken XML and a missing file fail, never throw")
     write_file(dir / "pom.xml", "<project><dependencies><dependency>");
     const PomResult broken = read_pom_file(dir / "pom.xml");
     CHECK(broken.failed());
-    CHECK(broken.dependencies.empty());
+    CHECK(broken.entries.empty());
     CHECK(broken.error.find("XML parse error") != std::string::npos);
 
     const PomResult missing = read_pom_file(dir / "nope" / "pom.xml");
@@ -97,7 +174,7 @@ TEST_CASE("read_pom_file reads a pom under a non-ASCII path")
     write_file(dir / "项目/模块/pom.xml", pom_with({"g:a"}));
     const PomResult result = read_pom_file(dir / "项目/模块/pom.xml");
     CHECK(result.status == PomStatus::read);
-    CHECK(result.dependencies == DependencyList {{"g", "a"}});
+    CHECK(coordinates(result) == DependencyList {{"g", "a"}});
 }
 
 TEST_CASE("read_pom_files gives one result per file, in order, in every "
@@ -126,7 +203,7 @@ TEST_CASE("read_pom_files gives one result per file, in order, in every "
                 CHECK(results[i].failed());
             } else
             {
-                CHECK(results[i].dependencies ==
+                CHECK(coordinates(results[i]) ==
                       DependencyList {{"g", "a" + std::to_string(i)}});
             }
         }
@@ -153,10 +230,27 @@ TEST_CASE("summarize counts clean, warned, skipped and failed files")
 TEST_CASE("merge_dependencies sorts and removes duplicates")
 {
     PomResultList results(3);
-    results[0].dependencies = {{"b", "x"}, {"a", "y"}};
-    results[1].dependencies = {{"a", "y"}, {"a", "x"}};
-    // a failed file has no dependencies; nothing of it is merged
+    const Origin deps {"", PomSection::dependencies};
+    results[0].entries = {{{"b", "x"}, deps}, {{"a", "y"}, deps}};
+    results[1].entries = {{{"a", "y"}, deps}, {{"a", "x"}, deps}};
+    // a failed file has no entries; nothing of it is merged
     results[2].status = PomStatus::failed;
     CHECK(merge_dependencies(results) ==
           DependencyList {{"a", "x"}, {"a", "y"}, {"b", "x"}});
+}
+
+TEST_CASE("index_origins gathers every place a dependency was declared")
+{
+    const Origin  deps {"", PomSection::dependencies};
+    const Origin  managed {"", PomSection::dependency_management};
+    const Origin  dev {"dev", PomSection::dependencies};
+    PomResultList results(2);
+    results[0].entries = {{{"a", "x"}, dev}, {{"a", "x"}, deps}};
+    results[1].entries = {{{"a", "x"}, managed}, {{"a", "x"}, deps},
+                          {{"b", "y"}, managed}};
+    const OriginIndex index = index_origins(results);
+    REQUIRE(index.size() == 2);
+    // sorted, duplicates removed, outside profiles first
+    CHECK(index.at({"a", "x"}) == std::vector< Origin > {deps, managed, dev});
+    CHECK(index.at({"b", "y"}) == std::vector< Origin > {managed});
 }

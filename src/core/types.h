@@ -3,7 +3,9 @@
 
 #include <compare>
 #include <filesystem>
+#include <map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace deps_filter
@@ -29,6 +31,50 @@ struct Dependency
 using DependencyList = std::vector< Dependency >;
 using PathList       = std::vector< std::filesystem::path >;
 
+/* The pom sections dependencies are read from. */
+enum class PomSection
+{
+    dependencies,           // <dependencies>
+    dependency_management,  // <dependencyManagement><dependencies>
+    plugins,                // <build><plugins>
+    plugin_management,      // <build><pluginManagement><plugins>
+};
+
+/* The element name Maven uses: "dependencyManagement", ... */
+std::string_view to_string(PomSection section);
+
+/*
+ * Where in a pom a dependency was declared: the section, and the profile
+ * it is in (empty outside <profiles>). Profiles are all read, active or
+ * not: which one is active is only known when Maven runs.
+ */
+struct Origin
+{
+        std::string profile;  // <profile><id>, empty outside profiles
+        PomSection  section {PomSection::dependencies};
+
+        auto operator<=>(const Origin&) const = default;
+        bool operator==(const Origin&) const  = default;
+
+        /* "dependencies", or "profile:dev/plugins" in a profile. */
+        std::string to_string() const;
+};
+
+/* One <dependency> or <plugin> of a pom, and where it was declared. */
+struct PomEntry
+{
+        Dependency dependency;
+        Origin     origin;
+
+        bool operator==(const PomEntry&) const = default;
+};
+
+using PomEntryList = std::vector< PomEntry >;
+
+/* Every place each dependency was declared, over all poms: sorted, without
+ * duplicates, outside profiles first. */
+using OriginIndex = std::map< Dependency, std::vector< Origin > >;
+
 /* How reading one pom file ended. */
 enum class PomStatus
 {
@@ -47,7 +93,7 @@ enum class PomStatus
 struct PomResult
 {
         std::filesystem::path      file;
-        DependencyList             dependencies;
+        PomEntryList               entries;  // in the order of the file
         std::vector< std::string > warnings;
         PomStatus                  status {PomStatus::read};
         std::string                error;  // why it was not read, else empty

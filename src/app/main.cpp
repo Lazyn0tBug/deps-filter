@@ -168,13 +168,15 @@ int run(const Options& options)
     const PomReadSummary read = summarize(results);
 
     const DependencyList dependencies = merge_dependencies(results);
+    const OriginIndex    origins      = index_origins(results);
     const FilteredDependencies filtered =
         filter_dependencies(dependencies, rules);
     const RuleAudit audit     = audit_rules(rules, dependencies);
     const long long filter_ms = clock.lap();
 
     const auto report =
-        write_report(filtered, options.include, options.output, options.format);
+        write_report(filtered, origins, options.include, options.output,
+                     options.format);
     const long long report_ms = clock.lap();
 
     spdlog::info("summary: {} pom files: {} read cleanly, {} read with "

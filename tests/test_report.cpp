@@ -51,9 +51,17 @@ TEST_CASE("write_report writes both sheets into a new directory")
         .new_deps       = {{"com.google.guava", "guava"}, {"io.netty", "netty"}},
         .confirmed_deps = {
             {{"org.springframework", "spring-core"}, "org.springframework*:*"}}};
+    const OriginIndex origins {
+        {{"com.google.guava", "guava"},
+         {{"", PomSection::dependencies},
+          {"dev", PomSection::dependency_management}}},
+        {{"org.springframework", "spring-core"},
+         {{"", PomSection::plugins}}},
+    };
     const fs::path out = dir / "报表/out";
 
-    const fs::path file = write_report(filtered, dir / "shop", out, "xlsx");
+    const fs::path file =
+        write_report(filtered, origins, dir / "shop", out, "xlsx");
     CHECK(file == report_path(out, dir / "shop", "xlsx"));
     REQUIRE(fs::is_regular_file(file));
 
@@ -67,7 +75,12 @@ TEST_CASE("write_report writes both sheets into a new directory")
     CHECK(news.cell("A1").to_string() == "group_id");
     CHECK(news.cell("D1").to_string() == "检查结果");
     CHECK(news.cell("A2").to_string() == "com.google.guava");
+    CHECK(news.cell("E1").to_string() == "来源");
+    CHECK(news.cell("E2").to_string() ==
+          "dependencies, profile:dev/dependencyManagement");
     CHECK(news.cell("B3").to_string() == "netty");
+    // a dependency without origins: no cell
+    CHECK_FALSE(news.has_cell(xlnt::cell_reference("E3")));
     CHECK_FALSE(news.has_cell(xlnt::cell_reference("A4")));
 
     const xlnt::worksheet confirmed = wb.sheet_by_index(1);
@@ -75,13 +88,15 @@ TEST_CASE("write_report writes both sheets into a new directory")
     CHECK(confirmed.cell("C1").to_string() == "匹配规则");
     CHECK(confirmed.cell("B2").to_string() == "spring-core");
     CHECK(confirmed.cell("C2").to_string() == "org.springframework*:*");
+    CHECK(confirmed.cell("D1").to_string() == "来源");
+    CHECK(confirmed.cell("D2").to_string() == "plugins");
     CHECK_FALSE(confirmed.has_cell(xlnt::cell_reference("A3")));
 }
 
 TEST_CASE("write_report rejects a format it cannot write")
 {
     TempDir dir;
-    CHECK_THROWS_AS(write_report({}, dir.path(), dir.path(), "csv"),
+    CHECK_THROWS_AS(write_report({}, {}, dir.path(), dir.path(), "csv"),
                     std::invalid_argument);
     CHECK(fs::is_empty(dir.path()));
 }

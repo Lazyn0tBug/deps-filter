@@ -31,11 +31,11 @@ Dependency read_coordinate(pugi::xml_node   node,
     return dep;
 }
 
-/* Append the children of `container` named `child` to result.dependencies.
- * An entry without an artifactId is skipped and an entry without a groupId
- * is kept; both leave a warning in result.warnings. */
+/* Append the children of `container` named `child` to result.entries. An
+ * entry without an artifactId is skipped and an entry without a groupId is
+ * kept; both leave a warning in result.warnings. */
 void collect(pugi::xml_node container, const char* child,
-             std::string_view default_group_id, std::string_view section,
+             std::string_view default_group_id, const Origin& origin,
              PomResult& result)
 {
     for (pugi::xml_node node : container.children(child))
@@ -46,18 +46,39 @@ void collect(pugi::xml_node container, const char* child,
             result.warnings.push_back(
                 fmt::format("<{}> in {} without artifactId at offset {}, "
                             "skipped",
-                            child, section, node.offset_debug()));
+                            child, origin.to_string(), node.offset_debug()));
             continue;
         }
         if (dep.group_id.empty())
         {
-            result.warnings.push_back(
-                fmt::format("{} in {} has no groupId at offset {}",
-                            dep.artifact_id, section, node.offset_debug()));
+            result.warnings.push_back(fmt::format(
+                "{} in {} has no groupId at offset {}", dep.artifact_id,
+                origin.to_string(), node.offset_debug()));
         }
-        result.dependencies.push_back(std::move(dep));
+        result.entries.push_back({std::move(dep), origin});
     }
 }
+
+/* The four sections of <project>, or of one <profile> (which has the same
+ * ones), in this order. */
+void collect_sections(pugi::xml_node scope, const std::string& profile,
+                      PomResult& result)
+{
+    const pugi::xml_node build = scope.child("build");
+    collect(scope.child("dependencies"), "dependency", {},
+            {profile, PomSection::dependencies}, result);
+    collect(scope.child("dependencyManagement").child("dependencies"),
+            "dependency", {}, {profile, PomSection::dependency_management},
+            result);
+    collect(build.child("plugins"), "plugin", default_plugin_group_id,
+            {profile, PomSection::plugins}, result);
+    collect(build.child("pluginManagement").child("plugins"), "plugin",
+            default_plugin_group_id, {profile, PomSection::plugin_management},
+            result);
+}
+
+/* Maven's id of a profile that does not name one. */
+constexpr std::string_view default_profile_id = "default";
 
 }  // namespace
 
@@ -90,28 +111,32 @@ PomResult read_pom_file(const std::filesystem::path& file) noexcept
             return result;
         }
 
-        const pugi::xml_node build = project.child("build");
-        collect(project.child("dependencies"), "dependency", {},
-                "dependencies", result);
-        collect(project.child("dependencyManagement").child("dependencies"),
-                "dependency", {}, "dependencyManagement", result);
-        collect(build.child("plugins"), "plugin", default_plugin_group_id,
-                "build/plugins", result);
-        collect(build.child("pluginManagement").child("plugins"), "plugin",
-                default_plugin_group_id, "build/pluginManagement", result);
+        collect_sections(project, {}, result);
+        // every profile, active or not: which ones are active is only known
+        // when Maven runs, and a dependency left out would go unchecked
+        for (pugi::xml_node profile :
+             project.child("profiles").children("profile"))
+        {
+            std::string id = trim(profile.child_value("id"));
+            if (id.empty())
+            {
+                id = default_profile_id;
+            }
+            collect_sections(profile, id, result);
+        }
 
         spdlog::debug("{}: {} dependencies, {} warnings", to_utf8(file),
-                      result.dependencies.size(), result.warnings.size());
+                      result.entries.size(), result.warnings.size());
     } catch (const std::exception& e)
     {
         // a half-read file is a failed file: keep nothing of it
-        result.dependencies.clear();
+        result.entries.clear();
         result.warnings.clear();
         result.status = PomStatus::failed;
         result.error  = e.what();
     } catch (...)
     {
-        result.dependencies.clear();
+        result.entries.clear();
         result.warnings.clear();
         result.status = PomStatus::failed;
         result.error  = "unknown error";
@@ -196,12 +221,33 @@ DependencyList merge_dependencies(const PomResultList& results)
     DependencyList all;
     for (const auto& result : results)
     {
-        all.insert(all.end(), result.dependencies.begin(),
-                   result.dependencies.end());
+        for (const auto& entry : result.entries)
+        {
+            all.push_back(entry.dependency);
+        }
     }
     std::ranges::sort(all);
     const auto [first, last] = std::ranges::unique(all);
     all.erase(first, last);
     return all;
+}
+
+OriginIndex index_origins(const PomResultList& results)
+{
+    OriginIndex index;
+    for (const auto& result : results)
+    {
+        for (const auto& entry : result.entries)
+        {
+            index[entry.dependency].push_back(entry.origin);
+        }
+    }
+    for (auto& [dependency, origins] : index)
+    {
+        std::ranges::sort(origins);
+        const auto [first, last] = std::ranges::unique(origins);
+        origins.erase(first, last);
+    }
+    return index;
 }
 }  // namespace deps_filter

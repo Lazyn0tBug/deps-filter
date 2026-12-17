@@ -82,7 +82,12 @@ The report is `统一技术栈使用情况说明-<project>.xlsx`, `<project>` be
 last component of the include directory. Its first sheet lists the new
 dependencies with empty `符合性说明` and `检查结果` columns to fill in; the
 second lists the confirmed ones, each with the rule that confirmed it
-(`匹配规则`). Directories `target`, `node_modules`,
+(`匹配规则`). The last column of both, `来源`, says where each dependency
+was declared, over all poms: `dependencies`, `dependencyManagement`,
+`plugins`, `pluginManagement`, or `profile:<id>/<section>` inside a
+profile. Every profile is read, active or not, since which one is active
+is only known when Maven runs; a `dependencyManagement`-only entry may
+never be used. Directories `target`, `node_modules`,
 `.git`, `.svn`, `.hg`, `.idea`, `.gradle` are not searched.
 
 ### Filter rules

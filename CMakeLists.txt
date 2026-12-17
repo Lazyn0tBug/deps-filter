@@ -45,7 +45,8 @@ add_library(deps_filter_core STATIC
     src/core/pom_finder.cpp
     src/core/pom_reader.cpp
     src/core/report.cpp
-    src/core/text.cpp)
+    src/core/text.cpp
+    src/core/types.cpp)
 target_include_directories(deps_filter_core PUBLIC src)
 # PUBLIC: the headers themselves need C++20 (operator<=>), so anything that
 # links the library, such as the tests, is compiled as C++20 too

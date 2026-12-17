@@ -24,7 +24,8 @@ struct PomReadSummary
 
 /*
  * Read <dependencies>, <dependencyManagement>, <build><plugins> and
- * <build><pluginManagement> of one pom. Never throws: a file that cannot be
+ * <build><pluginManagement> of one pom, and the same four sections of every
+ * <profile>, each entry with its Origin. Never throws: a file that cannot be
  * read comes back failed with its error set, and well-formed XML whose root
  * is not <project> comes back as not_a_pom.
  */
@@ -49,4 +50,7 @@ void log_pom_results(const PomResultList& results);
 /* Every dependency of the files that were read, sorted and without
  * duplicates. */
 DependencyList merge_dependencies(const PomResultList& results);
+
+/* Every place each dependency of `results` was declared. */
+OriginIndex index_origins(const PomResultList& results);
 }  // namespace deps_filter

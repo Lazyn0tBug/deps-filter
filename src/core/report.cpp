@@ -34,33 +34,74 @@ void write_coordinate(xlnt::worksheet sheet, xlnt::row_t row,
     sheet.cell(xlnt::cell_reference(2, row)).value(dependency.artifact_id);
 }
 
+/* "dependencies, profile:dev/plugins": every place the dependency was
+ * declared. */
+std::string origins_text(const OriginIndex& origins,
+                         const Dependency&  dependency)
+{
+    std::string text;
+    const auto  found = origins.find(dependency);
+    if (found == origins.end())
+    {
+        return text;
+    }
+    for (const Origin& origin : found->second)
+    {
+        if (!text.empty())
+        {
+            text += ", ";
+        }
+        text += origin.to_string();
+    }
+    return text;
+}
+
+/* The 来源 cell; left out when nothing is known. */
+void write_origins(xlnt::worksheet sheet, xlnt::column_t::index_t column,
+                   xlnt::row_t row, const OriginIndex& origins,
+                   const Dependency& dependency)
+{
+    const std::string text = origins_text(origins, dependency);
+    if (!text.empty())
+    {
+        sheet.cell(xlnt::cell_reference(column, row)).value(text);
+    }
+}
+
 /* Sheet 1: new dependencies, with empty columns for the compliance note and
- * the check result; sheet 2: confirmed dependencies and the rule that
- * confirmed each. */
+ * the check result, then where they were declared; sheet 2: confirmed
+ * dependencies, the rule that confirmed each, and where they were declared.
+ * The source column comes last so the columns filled in by hand stay next
+ * to the coordinate. */
 void write_xlsx(const FilteredDependencies&  filtered,
+                const OriginIndex&           origins,
                 const std::filesystem::path& dest_file)
 {
     xlnt::workbook wb;
 
     xlnt::worksheet new_sheet = wb.active_sheet();
     new_sheet.title("未知依赖列表说明");
-    write_header(new_sheet,
-                 {"group_id", "artifact_id", "符合性说明", "检查结果"});
+    write_header(new_sheet, {"group_id", "artifact_id", "符合性说明",
+                             "检查结果", "来源"});
     xlnt::row_t row = 2;
     for (const Dependency& dependency : filtered.new_deps)
     {
-        write_coordinate(new_sheet, row++, dependency);
+        write_coordinate(new_sheet, row, dependency);
+        write_origins(new_sheet, 5, row, origins, dependency);
+        ++row;
     }
 
     xlnt::worksheet confirmed_sheet = wb.create_sheet();
     confirmed_sheet.title("已确认依赖列表");
-    write_header(confirmed_sheet, {"group_id", "artifact_id", "匹配规则"});
+    write_header(confirmed_sheet,
+                 {"group_id", "artifact_id", "匹配规则", "来源"});
     row = 2;
     for (const ConfirmedDependency& confirmed : filtered.confirmed_deps)
     {
         write_coordinate(confirmed_sheet, row, confirmed.dependency);
         confirmed_sheet.cell(xlnt::cell_reference(3, row))
             .value(confirmed.rule);
+        write_origins(confirmed_sheet, 4, row, origins, confirmed.dependency);
         ++row;
     }
 
@@ -133,7 +174,7 @@ bool is_supported_format(std::string_view format)
 }
 
 std::filesystem::path write_report(
-    const FilteredDependencies&  filtered,
+    const FilteredDependencies&  filtered, const OriginIndex& origins,
     const std::filesystem::path& input_directory,
     const std::filesystem::path& output_directory, std::string_view format)
 {
@@ -157,7 +198,7 @@ std::filesystem::path write_report(
     spdlog::info("exporting {} new and {} confirmed dependencies to {}",
                  filtered.new_deps.size(), filtered.confirmed_deps.size(),
                  to_utf8(dest_file));
-    write_xlsx(filtered, dest_file);
+    write_xlsx(filtered, origins, dest_file);
     spdlog::info("report written: {}", to_utf8(dest_file));
     return dest_file;
 }
