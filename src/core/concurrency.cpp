@@ -9,6 +9,8 @@
 #include <stdexcept>
 #include <system_error>
 #include <thread>
+#include <utility>
+#include <vector>
 
 namespace deps_filter
 {
@@ -39,11 +41,42 @@ void run_sequential(std::size_t count, const IndexedTask& task,
 }
 
 /*
- * A fixed set of std::jthread workers taking indexes from one atomic
- * counter: no queue, no lock, no per-task allocation. Each index is handed
- * out exactly once by fetch_add. The jthread destructors join every worker
- * before this function returns, which makes all task writes visible to the
- * caller.
+ * A std::thread that joins in its destructor, like std::jthread without
+ * the stop token, which nothing here uses. std::jthread itself is not
+ * usable everywhere yet: libc++ up to version 19, and so Apple's Xcode
+ * toolchains, keep it behind -fexperimental-library.
+ */
+class JoiningThread
+{
+    public:
+        template < typename Function >
+        explicit JoiningThread(Function&& function)
+            : thread_(std::forward< Function >(function))
+        {}
+
+        JoiningThread(JoiningThread&&) noexcept            = default;
+        JoiningThread& operator=(JoiningThread&&) noexcept = delete;
+        JoiningThread(const JoiningThread&)                = delete;
+        JoiningThread& operator=(const JoiningThread&)     = delete;
+
+        ~JoiningThread()
+        {
+            if (thread_.joinable())
+            {
+                thread_.join();
+            }
+        }
+
+    private:
+        std::thread thread_;
+};
+
+/*
+ * A fixed set of worker threads taking indexes from one atomic counter:
+ * no queue, no lock, no per-task allocation. Each index is handed out
+ * exactly once by fetch_add. The JoiningThread destructors join every
+ * worker before this function returns, which makes all task writes visible
+ * to the caller.
  */
 void run_thread_pool(std::size_t count, std::size_t jobs,
                      const IndexedTask& task, detail::TaskErrors& errors)
@@ -60,7 +93,7 @@ void run_thread_pool(std::size_t count, std::size_t jobs,
 
     const std::size_t workers = std::min(jobs, count);
     {
-        std::vector< std::jthread > threads;
+        std::vector< JoiningThread > threads;
         threads.reserve(workers);
         for (std::size_t w = 0; w < workers; ++w)
         {
