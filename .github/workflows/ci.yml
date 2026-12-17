@@ -1,0 +1,158 @@
+# Build and test on Windows (MSVC), Linux (GCC, Clang) and macOS (Apple
+# Clang), plus sanitizer runs on Linux. Dependencies come from vcpkg in
+# manifest mode, the same way a local build gets them; built packages are
+# kept in the Actions cache between runs.
+#
+# The folly comparison backends take long to build from source, so that
+# job runs only when started by hand or once a week.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 1"  # Mondays 03:00 UTC: the folly job
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    if: github.event_name != 'schedule'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-msvc
+            os: windows-2022
+            configure: windows-msvc
+            preset: windows-msvc-release
+            cmake_args: ""
+          - name: linux-gcc
+            os: ubuntu-24.04
+            configure: unix-release
+            preset: unix-release
+            cc: gcc
+            cxx: g++
+            cmake_args: -DDEPS_FILTER_WARNINGS_AS_ERRORS=ON
+          - name: linux-clang
+            os: ubuntu-24.04
+            configure: unix-release
+            preset: unix-release
+            cc: clang
+            cxx: clang++
+            cmake_args: -DDEPS_FILTER_WARNINGS_AS_ERRORS=ON
+          - name: macos-clang
+            os: macos-14
+            configure: unix-release
+            preset: unix-release
+            cmake_args: ""
+          - name: linux-asan-ubsan
+            os: ubuntu-24.04
+            configure: unix-debug
+            preset: unix-debug
+            cc: gcc
+            cxx: g++
+            cmake_args: >-
+              "-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined
+              -fno-sanitize-recover=undefined -fno-omit-frame-pointer"
+              "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined"
+          - name: linux-tsan
+            os: ubuntu-24.04
+            configure: unix-debug
+            preset: unix-debug
+            cc: gcc
+            cxx: g++
+            tsan: true
+            cmake_args: >-
+              "-DCMAKE_CXX_FLAGS=-fsanitize=thread -fno-omit-frame-pointer"
+              "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=thread"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Ninja
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            sudo apt-get update
+            sudo apt-get install -y ninja-build
+          else
+            brew install ninja
+          fi
+
+      # The kernels on current runners randomize mappings more than
+      # ThreadSanitizer can handle; it then dies at start-up.
+      - name: Allow ThreadSanitizer's memory layout
+        if: matrix.tsan
+        run: sudo sysctl vm.mmap_rnd_bits=28
+
+      - name: Set up vcpkg
+        id: vcpkg
+        uses: ./.github/actions/setup-vcpkg
+        with:
+          cache-key: ${{ matrix.name }}
+
+      - name: Configure
+        shell: bash
+        run: |
+          if [ -n "${{ matrix.cxx }}" ]; then
+            export CC="${{ matrix.cc }}" CXX="${{ matrix.cxx }}"
+          fi
+          cmake --preset ${{ matrix.configure }} ${{ matrix.cmake_args }}
+
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }}
+
+      - name: Keep test output
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output-${{ matrix.name }}
+          path: |
+            build/*/Testing/Temporary/LastTest.log
+            build/*/tests/cli/
+          if-no-files-found: ignore
+
+  folly:
+    name: windows-msvc-folly
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    runs-on: windows-2022
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up vcpkg
+        uses: ./.github/actions/setup-vcpkg
+        with:
+          cache-key: windows-msvc-folly
+
+      - name: Configure
+        run: cmake --preset windows-msvc-folly
+
+      - name: Build
+        run: cmake --build --preset windows-msvc-folly-release
+
+      - name: Test
+        run: ctest --preset windows-msvc-folly-release
+
+      - name: Keep test output
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output-windows-msvc-folly
+          path: |
+            build/*/Testing/Temporary/LastTest.log
+            build/*/tests/cli/
+          if-no-files-found: ignore

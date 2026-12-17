@@ -48,6 +48,14 @@ To build without the tests (and without doctest), configure with
 The test that takes a directory's permissions away runs only on Linux and
 macOS, and only as a non-root user.
 
+### Continuous integration
+
+`.github/workflows/ci.yml` builds and runs the tests on Windows (MSVC),
+Linux (GCC and Clang, warnings as errors) and macOS (Apple Clang), and
+runs them again on Linux under AddressSanitizer with UBSan and under
+ThreadSanitizer. The build with the folly backends takes long, so it runs
+only when started by hand (Actions, Run workflow) or once a week.
+
 ## Usage
 
 ```sh
@@ -111,6 +119,7 @@ warning.
 | `src/core/report.*` | report file name and the xlsx writer |
 | `src/app/` | command line and `main` |
 | `tests/` | doctest unit tests of the core library; `cli_test.cmake` and `data/` for the command-line tests |
+| `.github/` | CI workflow and the action that sets up vcpkg |
 
 Everything in `src/core` is built as the static library `deps_filter_core`
 in namespace `deps_filter`; the executable only adds the command line.

@@ -1,0 +1,43 @@
+# Clones vcpkg next to the checkout, bootstraps it, sets VCPKG_ROOT for the
+# CMake presets and restores built packages from the Actions cache.
+#
+# vcpkg.json has no builtin-baseline yet, so the port versions are those of
+# the vcpkg commit cloned here; that commit is part of the cache key.
+
+name: Set up vcpkg
+description: Clone and bootstrap vcpkg, with a binary cache
+inputs:
+  cache-key:
+    description: Name that keeps one job's packages apart from another's
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Clone and bootstrap vcpkg
+      id: clone
+      shell: bash
+      run: |
+        root="$RUNNER_TEMP/vcpkg"
+        git clone --quiet --depth 1 https://github.com/microsoft/vcpkg.git "$root"
+        if [ "$RUNNER_OS" = "Windows" ]; then
+          "$root/bootstrap-vcpkg.bat" -disableMetrics
+        else
+          "$root/bootstrap-vcpkg.sh" -disableMetrics
+        fi
+        cache="$RUNNER_TEMP/vcpkg-binary-cache"
+        mkdir -p "$cache"
+        {
+          echo "VCPKG_ROOT=$root"
+          echo "VCPKG_DEFAULT_BINARY_CACHE=$cache"
+        } >> "$GITHUB_ENV"
+        echo "commit=$(git -C "$root" rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+        echo "cache=$cache" >> "$GITHUB_OUTPUT"
+
+    - name: Restore built packages
+      uses: actions/cache@v4
+      with:
+        path: ${{ steps.clone.outputs.cache }}
+        key: vcpkg-${{ inputs.cache-key }}-${{ hashFiles('vcpkg.json') }}-${{ steps.clone.outputs.commit }}
+        restore-keys: |
+          vcpkg-${{ inputs.cache-key }}-${{ hashFiles('vcpkg.json') }}-
+          vcpkg-${{ inputs.cache-key }}-
