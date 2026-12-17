@@ -28,7 +28,22 @@ cmake --build --preset unix-release
 
 CMake options: `DEPS_FILTER_WITH_FOLLY` (default OFF) adds the
 `folly_thread_pool` and `folly_future` modes; `DEPS_FILTER_WARNINGS_AS_ERRORS`
-(default OFF).
+(default OFF); `DEPS_FILTER_BUILD_TESTS` (default ON when deps_filter is the
+top-level project).
+
+## Tests
+
+The unit tests use doctest, which vcpkg installs through the `tests`
+feature, on by default. They run with CTest:
+
+```sh
+ctest --preset windows-msvc-release   # or unix-release
+```
+
+To build without the tests (and without doctest), configure with
+`-DDEPS_FILTER_BUILD_TESTS=OFF -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON`.
+The test that takes a directory's permissions away runs only on Linux and
+macOS, and only as a non-root user.
 
 ## Usage
 
@@ -92,6 +107,7 @@ warning.
 | `src/core/filter_rules.*` | `filter.ini` and matching |
 | `src/core/report.*` | report file name and the xlsx writer |
 | `src/app/` | command line and `main` |
+| `tests/` | doctest unit tests of the core library |
 
 Everything in `src/core` is built as the static library `deps_filter_core`
 in namespace `deps_filter`; the executable only adds the command line.

@@ -9,10 +9,15 @@
     "spdlog",
     "xlnt"
   ],
+  "default-features": [ "tests" ],
   "features": {
     "folly": {
       "description": "folly concurrency backends for comparison",
       "dependencies": [ "folly" ]
+    },
+    "tests": {
+      "description": "doctest, for the unit tests",
+      "dependencies": [ "doctest" ]
     }
   }
 }

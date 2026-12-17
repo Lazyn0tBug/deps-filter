@@ -46,5 +46,11 @@
     { "name": "windows-msvc-folly-release", "configurePreset": "windows-msvc-folly", "configuration": "Release" },
     { "name": "unix-release", "configurePreset": "unix-release" },
     { "name": "unix-debug", "configurePreset": "unix-debug" }
+  ],
+  "testPresets": [
+    { "name": "windows-msvc-release", "configurePreset": "windows-msvc", "configuration": "Release", "output": { "outputOnFailure": true } },
+    { "name": "windows-msvc-folly-release", "configurePreset": "windows-msvc-folly", "configuration": "Release", "output": { "outputOnFailure": true } },
+    { "name": "unix-release", "configurePreset": "unix-release", "output": { "outputOnFailure": true } },
+    { "name": "unix-debug", "configurePreset": "unix-debug", "output": { "outputOnFailure": true } }
   ]
 }

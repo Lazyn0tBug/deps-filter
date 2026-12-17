@@ -7,6 +7,14 @@ project(deps_filter VERSION 0.2.0 LANGUAGES CXX)
 option(DEPS_FILTER_WITH_FOLLY
        "Build the folly-based concurrency backends for comparison" OFF)
 option(DEPS_FILTER_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+# On by default for this project itself, off when it is pulled into another
+# build. Needs doctest (the vcpkg feature "tests", on by default).
+if(PROJECT_IS_TOP_LEVEL)
+    set(_deps_filter_tests_default ON)
+else()
+    set(_deps_filter_tests_default OFF)
+endif()
+option(DEPS_FILTER_BUILD_TESTS "Build the unit tests" ${_deps_filter_tests_default})
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -82,18 +90,19 @@ if(WIN32)
     target_compile_definitions(deps_filter_core PUBLIC NOMINMAX)
 endif()
 
-foreach(_target IN ITEMS deps_filter_core deps_filter)
+# Warning flags of every target of this project (the tests included).
+function(deps_filter_set_warnings target)
     if(MSVC)
         # /utf-8: sources and execution charset are UTF-8 (Chinese literals).
         # /permissive-: standard conformance. /Zc:__cplusplus: correct macro value.
-        target_compile_options(${_target} PRIVATE /W4 /utf-8 /permissive- /Zc:__cplusplus /EHsc)
+        target_compile_options(${target} PRIVATE /W4 /utf-8 /permissive- /Zc:__cplusplus /EHsc)
         if(DEPS_FILTER_WARNINGS_AS_ERRORS)
-            target_compile_options(${_target} PRIVATE /WX)
+            target_compile_options(${target} PRIVATE /WX)
         endif()
     else()
-        target_compile_options(${_target} PRIVATE -Wall -Wextra -Wpedantic -Wshadow)
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wshadow)
         if(DEPS_FILTER_WARNINGS_AS_ERRORS)
-            target_compile_options(${_target} PRIVATE -Werror)
+            target_compile_options(${target} PRIVATE -Werror)
         endif()
         # GCC (seen with 13.3) inlines fmt 9's bigint code from the headers
         # into our files and then reports a memmove in it as out of bounds:
@@ -101,7 +110,15 @@ foreach(_target IN ITEMS deps_filter_core deps_filter)
         # inlining (-Warray-bounds, then -Wstringop-overflow for the same
         # memmove). Silenced only for GCC with fmt older than 10.
         if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND fmt_VERSION VERSION_LESS 10)
-            target_compile_options(${_target} PRIVATE -Wno-array-bounds -Wno-stringop-overflow)
+            target_compile_options(${target} PRIVATE -Wno-array-bounds -Wno-stringop-overflow)
         endif()
     endif()
-endforeach()
+endfunction()
+
+deps_filter_set_warnings(deps_filter_core)
+deps_filter_set_warnings(deps_filter)
+
+if(DEPS_FILTER_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
