@@ -88,7 +88,7 @@ int run(const Options& options)
 
     spdlog::info("summary: {} pom files: {} read cleanly, {} read with "
                  "warnings ({} warnings in all), {} skipped as not a pom, "
-                 "{} failed; {} directory walk errors",
+                 "{} failed; {} places not searched",
                  read.files, read.clean, read.with_warnings, read.warnings,
                  read.not_a_pom, read.failed, discovery.errors.size());
     spdlog::info("summary: {} unique dependencies: {} new, {} confirmed",
@@ -101,7 +101,7 @@ int run(const Options& options)
         // reasons are above, at the files themselves
         log_missing_input(results, discovery);
         spdlog::warn("report {} is incomplete: {} pom files could not be "
-                     "read, {} directory walk errors",
+                     "read, {} places not searched",
                      to_utf8(report), read.failed, discovery.errors.size());
         return exit_partial_input;
     }

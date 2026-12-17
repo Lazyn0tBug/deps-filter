@@ -56,8 +56,12 @@ last component of the include directory. Directories `target`, `node_modules`,
 `.git`, `.svn`, `.hg`, `.idea`, `.gradle` are not searched.
 
 Exit codes: `0` report written and every pom read; `1` failure, no report;
-`2` bad command line; `3` report written but incomplete: some pom files could not be read or the
-directory walk stopped early (see the log).
+`2` bad command line; `3` report written but incomplete: some pom files could not be read, or some
+place under the include directory could not be searched: a directory that
+cannot be opened (no permission, say), an entry whose type cannot be read, a
+link named like a pom that leads nowhere (see the log). Such a place is
+logged and the walk goes on with the rest. Links to directories are not
+followed.
 
 A file whose name looks like a pom but whose root element is not `<project>`
 (say `checkstyle-pom-rules.xml`) is skipped with a warning and does not make
