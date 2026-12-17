@@ -51,3 +51,20 @@ last component of the include directory. Directories `target`, `node_modules`,
 Exit codes: `0` report written and every pom read; `1` failure, no report;
 `2` bad command line; `3` report written but incomplete: some pom files could not be read or the
 directory walk stopped early (see the log).
+
+## Source layout
+
+| path | content |
+| --- | --- |
+| `src/core/types.h` | `Dependency`, `PomResult`, `FilteredDependencies` |
+| `src/core/text.*` | ASCII case mapping, trimming, UTF-8 path conversion |
+| `src/core/logging.*` | async console + rotating file logger (spdlog default logger) |
+| `src/core/concurrency.*` | `--mode` names and parsing |
+| `src/core/pom_finder.*` | directory walk, which files count as poms |
+| `src/core/pom_reader.*` | reading one pom, the concurrent backends, merging |
+| `src/core/filter_rules.*` | `filter.ini` and matching |
+| `src/core/report.*` | report file name and the xlsx writer |
+| `src/app/` | command line and `main` |
+
+Everything in `src/core` is built as the static library `deps_filter_core`
+in namespace `deps_filter`; the executable only adds the command line.

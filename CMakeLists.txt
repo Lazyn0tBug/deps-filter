@@ -29,40 +29,60 @@ find_package(fmt CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 find_package(Xlnt CONFIG REQUIRED)
 
-add_executable(deps_filter src/main.cpp)
+# ---------------------------------------------------------------------------
+# deps_filter_core: everything except the command line, so tests can link it.
+add_library(deps_filter_core STATIC
+    src/core/concurrency.cpp
+    src/core/filter_rules.cpp
+    src/core/logging.cpp
+    src/core/pom_finder.cpp
+    src/core/pom_reader.cpp
+    src/core/report.cpp
+    src/core/text.cpp)
+target_include_directories(deps_filter_core PUBLIC src)
+target_link_libraries(deps_filter_core
+    PUBLIC
+        fmt::fmt
+        spdlog::spdlog
+    PRIVATE
+        Threads::Threads
+        Boost::headers
+        pugixml::pugixml
+        xlnt::xlnt)
 
+add_executable(deps_filter
+    src/app/main.cpp
+    src/app/options.cpp)
 target_link_libraries(deps_filter PRIVATE
-    Threads::Threads
-    Boost::headers
-    Boost::program_options
-    pugixml::pugixml
-    fmt::fmt
-    spdlog::spdlog
-    xlnt::xlnt)
+    deps_filter_core
+    Boost::program_options)
 
 if(DEPS_FILTER_WITH_FOLLY)
     find_package(folly CONFIG REQUIRED)
-    target_link_libraries(deps_filter PRIVATE Folly::folly)
-    target_compile_definitions(deps_filter PRIVATE DEPS_FILTER_WITH_FOLLY=1)
+    target_link_libraries(deps_filter_core PUBLIC Folly::folly)
+    # PUBLIC: the mode list in concurrency.h depends on it
+    target_compile_definitions(deps_filter_core PUBLIC DEPS_FILTER_WITH_FOLLY=1)
 endif()
 
 if(WIN32)
     # Boost.Asio needs Winsock even for thread_pool; _WIN32_WINNT silences
     # Asio's "please define _WIN32_WINNT" warning (Windows 10).
-    target_compile_definitions(deps_filter PRIVATE _WIN32_WINNT=0x0A00 NOMINMAX)
-    target_link_libraries(deps_filter PRIVATE ws2_32 mswsock)
+    target_compile_definitions(deps_filter_core PUBLIC _WIN32_WINNT=0x0A00 NOMINMAX)
+    target_link_libraries(deps_filter_core PRIVATE ws2_32 mswsock)
 endif()
 
-if(MSVC)
-    # /utf-8: sources and execution charset are UTF-8 (Chinese literals).
-    # /permissive-: standard conformance. /Zc:__cplusplus: correct macro value.
-    target_compile_options(deps_filter PRIVATE /W4 /utf-8 /permissive- /Zc:__cplusplus /EHsc)
-    if(DEPS_FILTER_WARNINGS_AS_ERRORS)
-        target_compile_options(deps_filter PRIVATE /WX)
+foreach(_target IN ITEMS deps_filter_core deps_filter)
+    if(MSVC)
+        # /utf-8: sources and execution charset are UTF-8 (Chinese literals).
+        # /permissive-: standard conformance. /Zc:__cplusplus: correct macro value.
+        target_compile_options(${_target} PRIVATE /W4 /utf-8 /permissive- /Zc:__cplusplus /EHsc)
+        if(DEPS_FILTER_WARNINGS_AS_ERRORS)
+            target_compile_options(${_target} PRIVATE /WX)
+        endif()
+    else()
+        target_compile_options(${_target} PRIVATE -Wall -Wextra -Wpedantic -Wshadow)
+        if(DEPS_FILTER_WARNINGS_AS_ERRORS)
+            target_compile_options(${_target} PRIVATE -Werror)
+        endif()
     endif()
-else()
-    target_compile_options(deps_filter PRIVATE -Wall -Wextra -Wpedantic -Wshadow)
-    if(DEPS_FILTER_WARNINGS_AS_ERRORS)
-        target_compile_options(deps_filter PRIVATE -Werror)
-    endif()
-endif()
+endforeach()
