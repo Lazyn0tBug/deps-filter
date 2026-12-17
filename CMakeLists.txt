@@ -60,16 +60,23 @@ target_link_libraries(deps_filter PRIVATE
 
 if(DEPS_FILTER_WITH_FOLLY)
     find_package(folly CONFIG REQUIRED)
-    target_link_libraries(deps_filter_core PUBLIC Folly::folly)
-    # PUBLIC: the mode list in concurrency.h depends on it
+    # folly is confined to this one file; nothing else includes it
+    target_sources(deps_filter_core PRIVATE src/core/folly_backend.cpp)
+    target_link_libraries(deps_filter_core PRIVATE Folly::folly)
+    # PUBLIC: the mode list in concurrency.h depends on it, so the library
+    # and every user of its headers must agree
     target_compile_definitions(deps_filter_core PUBLIC DEPS_FILTER_WITH_FOLLY=1)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        # GCC reports false (maybe-)uninitialized warnings inside folly's
+        # own headers (folly/Function.h) once they are inlined here
+        set_source_files_properties(src/core/folly_backend.cpp PROPERTIES
+            COMPILE_OPTIONS "-Wno-maybe-uninitialized;-Wno-uninitialized")
+    endif()
 endif()
 
 if(WIN32)
-    # Boost.Asio needs Winsock even for thread_pool; _WIN32_WINNT silences
-    # Asio's "please define _WIN32_WINNT" warning (Windows 10).
-    target_compile_definitions(deps_filter_core PUBLIC _WIN32_WINNT=0x0A00 NOMINMAX)
-    target_link_libraries(deps_filter_core PRIVATE ws2_32 mswsock)
+    # keep <windows.h> (main.cpp, CLI11) from defining min/max macros
+    target_compile_definitions(deps_filter_core PUBLIC NOMINMAX)
 endif()
 
 foreach(_target IN ITEMS deps_filter_core deps_filter)

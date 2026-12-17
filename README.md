@@ -39,7 +39,7 @@ deps_filter --include D:\code\shop --filter filter.ini --output D:\reports
 | `-o, --output` | the include directory | directory the report is written to |
 | `-f, --filter` | `filter.ini` | rule file; one rule per line, `#` starts a comment |
 | `--format` | `xlsx` | report format (only xlsx for now) |
-| `--mode` | `boost_thread_pool` | `sequential`, `boost_thread_pool`, and with folly `folly_thread_pool`, `folly_future` |
+| `--mode` | `thread_pool` | `sequential`, `thread_pool` (standard library), and with folly `folly_thread_pool`, `folly_future` |
 | `-j, --jobs` | hardware threads | worker threads for the concurrent modes, 1 to 1024 |
 | `--log-file` | `filter.log` | log file, rotated at 1 MiB, 3 files kept |
 | `--log-level` | `info` | `trace` … `critical`, `off` |
@@ -63,9 +63,10 @@ directory walk stopped early (see the log).
 | `src/core/types.h` | `Dependency`, `PomResult`, `FilteredDependencies` |
 | `src/core/text.*` | ASCII case mapping, trimming, UTF-8 path conversion |
 | `src/core/logging.*` | async console + rotating file logger (spdlog default logger) |
-| `src/core/concurrency.*` | `--mode` names and parsing |
+| `src/core/concurrency.*` | `--mode` names and the backends (`run_indexed`) |
+| `src/core/folly_backend.cpp` | the folly backends, only with `DEPS_FILTER_WITH_FOLLY` |
 | `src/core/pom_finder.*` | directory walk, which files count as poms |
-| `src/core/pom_reader.*` | reading one pom, the concurrent backends, merging |
+| `src/core/pom_reader.*` | reading one pom, reading all of them, merging |
 | `src/core/filter_rules.*` | `filter.ini` and matching |
 | `src/core/report.*` | report file name and the xlsx writer |
 | `src/app/` | command line and `main` |

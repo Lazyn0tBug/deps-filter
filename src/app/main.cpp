@@ -13,12 +13,6 @@
 #include <iostream>
 #include <spdlog/spdlog.h>
 
-#ifdef DEPS_FILTER_WITH_FOLLY
-#    include <folly/logging/Init.h>
-// folly only logs its own internals; deps_filter logs through spdlog
-FOLLY_INIT_LOGGING_CONFIG(".=WARNING,folly=WARNING");
-#endif
-
 #ifdef _WIN32
 #    include <windows.h>
 #endif

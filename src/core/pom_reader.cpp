@@ -3,19 +3,11 @@
 #include "core/text.h"
 
 #include <algorithm>
-#include <boost/asio/post.hpp>
-#include <boost/asio/thread_pool.hpp>
 #include <exception>
 #include <pugixml.hpp>
 #include <spdlog/spdlog.h>
-#include <stdexcept>
 #include <string>
 #include <string_view>
-
-#ifdef DEPS_FILTER_WITH_FOLLY
-#    include <folly/executors/CPUThreadPoolExecutor.h>
-#    include <folly/futures/Future.h>
-#endif
 
 namespace deps_filter
 {
@@ -64,96 +56,6 @@ void collect(pugi::xml_node container, const char* child,
     }
 }
 
-/*
- * All backends below fill one PomResult per input file, at the file's own
- * index. Workers never share a container and never lock: the slots are
- * disjoint, and the joins below happen-before the results are read. The
- * output is therefore identical, in content and order, to `sequential`.
- */
-
-PomResultList read_sequential(const PathList& files)
-{
-    PomResultList results;
-    results.reserve(files.size());
-    for (const auto& file : files)
-    {
-        results.push_back(read_pom_file(file));
-    }
-    return results;
-}
-
-PomResultList read_with_boost_thread_pool(const PathList& files,
-                                          std::size_t     jobs)
-{
-    PomResultList            results(files.size());
-    boost::asio::thread_pool pool(jobs);
-    for (std::size_t i = 0; i < files.size(); ++i)
-    {
-        boost::asio::post(pool,
-                          [&results, &files, i]
-                          {
-                              results[i] = read_pom_file(files[i]);
-                          });
-    }
-    pool.join();
-    return results;
-}
-
-#ifdef DEPS_FILTER_WITH_FOLLY
-PomResultList read_with_folly_thread_pool(const PathList& files,
-                                          std::size_t     jobs)
-{
-    PomResultList                results(files.size());
-    folly::CPUThreadPoolExecutor pool(jobs);
-    for (std::size_t i = 0; i < files.size(); ++i)
-    {
-        pool.add(
-            [&results, &files, i]
-            {
-                results[i] = read_pom_file(files[i]);
-            });
-    }
-    pool.join();
-    return results;
-}
-
-PomResultList read_with_folly_future(const PathList& files, std::size_t jobs)
-{
-    folly::CPUThreadPoolExecutor                  pool(jobs);
-    std::vector< folly::SemiFuture< PomResult > > futures;
-    futures.reserve(files.size());
-    for (const auto& file : files)
-    {
-        futures.push_back(folly::via(&pool,
-                                     [file]
-                                     {
-                                         return read_pom_file(file);
-                                     })
-                              .semi());
-    }
-
-    // collectAll keeps every Try: one failed file never drops the others
-    std::vector< folly::Try< PomResult > > tries =
-        folly::collectAll(std::move(futures)).get();
-
-    PomResultList results;
-    results.reserve(tries.size());
-    for (std::size_t i = 0; i < tries.size(); ++i)
-    {
-        if (tries[i].hasValue())
-        {
-            results.push_back(std::move(tries[i]).value());
-        } else
-        {
-            results.push_back(
-                PomResult {files[i],
-                           {},
-                           tries[i].exception().what().toStdString()});
-        }
-    }
-    return results;
-}
-#endif
 }  // namespace
 
 PomResult read_pom_file(const std::filesystem::path& file) noexcept
@@ -211,20 +113,14 @@ PomResultList read_pom_files(const PathList& files, ConcurrencyMode mode,
 {
     spdlog::info("reading {} pom files with {} ({} jobs)", files.size(),
                  to_string(mode), jobs);
-    switch (mode)
-    {
-        case ConcurrencyMode::sequential:
-            return read_sequential(files);
-        case ConcurrencyMode::boost_thread_pool:
-            return read_with_boost_thread_pool(files, jobs);
-#ifdef DEPS_FILTER_WITH_FOLLY
-        case ConcurrencyMode::folly_thread_pool:
-            return read_with_folly_thread_pool(files, jobs);
-        case ConcurrencyMode::folly_future:
-            return read_with_folly_future(files, jobs);
-#endif
-    }
-    throw std::logic_error("unhandled concurrency mode");
+    PomResultList results(files.size());
+    // each task writes only its own slot; read_pom_file never throws
+    run_indexed(mode, files.size(), jobs,
+                [&results, &files](std::size_t i)
+                {
+                    results[i] = read_pom_file(files[i]);
+                });
+    return results;
 }
 
 DependencyList merge_dependencies(const PomResultList& results)

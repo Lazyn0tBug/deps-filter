@@ -4,7 +4,6 @@
   "description": "Collect Maven dependencies from pom files and split them by an allow-list",
   "dependencies": [
     "boost-algorithm",
-    "boost-asio",
     "cli11",
     "fmt",
     "pugixml",

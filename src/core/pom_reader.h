@@ -18,7 +18,8 @@ PomResult read_pom_file(const std::filesystem::path& file) noexcept;
 
 /*
  * Read every pom with the chosen backend and up to `jobs` worker threads.
- * One result per file, in the order of `files`, whatever the backend.
+ * One result per file, in the order of `files`, whatever the backend; a file
+ * that cannot be read gives a result with its error, never an exception.
  */
 PomResultList read_pom_files(const PathList& files, ConcurrencyMode mode,
                              std::size_t jobs);
