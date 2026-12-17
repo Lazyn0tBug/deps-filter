@@ -34,7 +34,10 @@ top-level project).
 ## Tests
 
 The unit tests use doctest, which vcpkg installs through the `tests`
-feature, on by default. They run with CTest:
+feature, on by default. Next to them, the `cli_*` tests run the built
+`deps_filter` on the projects under `tests/data/` and check its exit code,
+its log and the report it writes (`tests/cli_test.cmake`). All of them run
+with CTest:
 
 ```sh
 ctest --preset windows-msvc-release   # or unix-release
@@ -107,7 +110,7 @@ warning.
 | `src/core/filter_rules.*` | `filter.ini` and matching |
 | `src/core/report.*` | report file name and the xlsx writer |
 | `src/app/` | command line and `main` |
-| `tests/` | doctest unit tests of the core library |
+| `tests/` | doctest unit tests of the core library; `cli_test.cmake` and `data/` for the command-line tests |
 
 Everything in `src/core` is built as the static library `deps_filter_core`
 in namespace `deps_filter`; the executable only adds the command line.

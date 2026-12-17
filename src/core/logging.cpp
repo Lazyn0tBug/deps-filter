@@ -40,10 +40,18 @@ void init_logger(const std::filesystem::path& log_file,
 
 void shutdown_logger()
 {
-    if (auto logger = spdlog::default_logger())
+    // Keep our own reference until the worker thread has been joined:
+    // flush() on an async logger only queues the flush, and the worker still
+    // uses the sinks (and their mutexes) while it runs. spdlog::shutdown()
+    // drops the registry's references and joins the worker; the logger and
+    // its sinks are then destroyed here, on this thread, strictly after the
+    // worker is done with them.
+    auto logger = spdlog::default_logger();
+    if (logger)
     {
         logger->flush();
     }
     spdlog::shutdown();
+    logger.reset();
 }
 }  // namespace deps_filter
