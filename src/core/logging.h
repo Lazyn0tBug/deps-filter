@@ -8,8 +8,10 @@
 namespace deps_filter
 {
 /* Console + rotating file (1 MiB, 3 files) behind one async logger, made the
- * default logger. Warnings and errors are flushed at once. Throws
- * spdlog::spdlog_ex when the log file cannot be opened. */
+ * default logger; an empty log_file gives the console alone. Missing parent
+ * directories of log_file are created. Warnings and errors are flushed at
+ * once. Throws spdlog::spdlog_ex when the log file cannot be opened; the
+ * default logger is then left as it was. */
 void init_logger(const std::filesystem::path& log_file,
                  spdlog::level::level_enum    level);
 

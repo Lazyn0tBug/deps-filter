@@ -12,18 +12,22 @@ namespace deps_filter
 void init_logger(const std::filesystem::path& log_file,
                  spdlog::level::level_enum    level)
 {
-    spdlog::init_thread_pool(8192, 1);
-    auto stdout_sink =
-        std::make_shared< spdlog::sinks::stdout_color_sink_mt >();
-    auto rotating_sink =
-        std::make_shared< spdlog::sinks::rotating_file_sink_mt >(
+    std::vector< spdlog::sink_ptr > sinks {
+        std::make_shared< spdlog::sinks::stdout_color_sink_mt >()};
+    if (!log_file.empty())
+    {
+        // opens (and creates) the file now: a bad path throws here, before
+        // anything is replaced
+        sinks.push_back(
+            std::make_shared< spdlog::sinks::rotating_file_sink_mt >(
 #ifdef SPDLOG_WCHAR_FILENAMES
-            log_file.wstring(),
+                log_file.wstring(),
 #else
-            log_file.string(),
+                log_file.string(),
 #endif
-            1024 * 1024, 3);
-    std::vector< spdlog::sink_ptr > sinks {stdout_sink, rotating_sink};
+                1024 * 1024, 3));
+    }
+    spdlog::init_thread_pool(8192, 1);
     auto logger = std::make_shared< spdlog::async_logger >(
         "deps_filter", sinks.begin(), sinks.end(), spdlog::thread_pool(),
         spdlog::async_overflow_policy::block);

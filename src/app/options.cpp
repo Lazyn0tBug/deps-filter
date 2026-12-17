@@ -36,6 +36,15 @@ constexpr std::array< std::string_view, 7 > log_level_names = {
     "trace", "debug", "info", "warn", "err", "critical", "off"};
 }  // namespace
 
+std::string version_text()
+{
+    std::string text = "deps_filter " DEPS_FILTER_VERSION;
+#ifdef DEPS_FILTER_WITH_FOLLY
+    text += " (with folly modes)";
+#endif
+    return text;
+}
+
 std::optional< Options > parse_options(int argc, char* argv[], int& exit_code)
 {
     CLI::App app {"Collect the Maven dependencies declared in the pom files "
@@ -44,6 +53,7 @@ std::optional< Options > parse_options(int argc, char* argv[], int& exit_code)
     // On Windows this replaces argv with the UTF-8 form of the wide command
     // line, so non-ANSI paths survive; elsewhere argv is returned as is.
     argv = app.ensure_utf8(argv);
+    app.set_version_flag("--version", version_text());
 
     std::string include;
     std::string output;
@@ -78,10 +88,13 @@ std::optional< Options > parse_options(int argc, char* argv[], int& exit_code)
         ->type_name("N")
         ->check(CLI::Range(std::size_t {1}, max_jobs))
         ->capture_default_str();
-    app.add_option("--log-file", log_file,
-                   "log file (rotated at 1 MiB, 3 files kept)")
-        ->type_name("FILE")
-        ->capture_default_str();
+    CLI::Option* log_file_option =
+        app.add_option("--log-file", log_file,
+                       "log file (rotated at 1 MiB, 3 files kept); if the "
+                       "default one cannot be opened, the log goes to the "
+                       "console only")
+            ->type_name("FILE")
+            ->capture_default_str();
     app.add_option("--log-level", log_level, "log level")
         ->type_name("LEVEL")
         ->check(
@@ -109,7 +122,8 @@ std::optional< Options > parse_options(int argc, char* argv[], int& exit_code)
                                       : path_from_utf8(include);
     options.output  = output.empty() ? options.include : path_from_utf8(output);
     options.filter  = path_from_utf8(filter);
-    options.log_file = path_from_utf8(log_file);
+    options.log_file       = path_from_utf8(log_file);
+    options.log_file_given = log_file_option->count() > 0;
     options.format   = to_lower(format);
     options.jobs     = jobs;
 

@@ -26,13 +26,18 @@ struct Options
         std::filesystem::path     output;
         std::filesystem::path     filter;
         std::filesystem::path     log_file;
+        bool                      log_file_given {};  // --log-file was used
         std::string               format;
         ConcurrencyMode           mode {default_concurrency_mode};
         std::size_t               jobs {1};
         spdlog::level::level_enum log_level {spdlog::level::info};
 };
 
-/* Parsed options, or nothing when the program should exit right away (help,
- * or a usage error already printed); `exit_code` then holds the code. */
+/* "deps_filter 0.2.0", plus the optional parts built in. */
+std::string version_text();
+
+/* Parsed options, or nothing when the program should exit right away
+ * (--help, --version, or a usage error already printed); `exit_code` then
+ * holds the code. */
 std::optional< Options > parse_options(int argc, char* argv[], int& exit_code);
 }  // namespace deps_filter::app

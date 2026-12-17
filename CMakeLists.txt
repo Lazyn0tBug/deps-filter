@@ -57,6 +57,9 @@ add_executable(deps_filter
 target_link_libraries(deps_filter PRIVATE
     deps_filter_core
     CLI11::CLI11)
+# shown by --version and in the first log line
+target_compile_definitions(deps_filter PRIVATE
+    DEPS_FILTER_VERSION="${PROJECT_VERSION}")
 
 if(DEPS_FILTER_WITH_FOLLY)
     find_package(folly CONFIG REQUIRED)

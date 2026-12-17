@@ -8,6 +8,7 @@
 #include "core/report.h"
 #include "core/text.h"
 
+#include <chrono>
 #include <cstddef>
 #include <exception>
 #include <iostream>
@@ -21,6 +22,87 @@ namespace deps_filter::app
 {
 namespace
 {
+#ifdef _WIN32
+/* Console output in UTF-8 for the run. The code page belongs to the console,
+ * not to the process, so it is put back on exit; otherwise the cmd window
+ * keeps UTF-8 after deps_filter ends. */
+class Utf8Console
+{
+    public:
+        Utf8Console() : previous_ {GetConsoleOutputCP()}
+        {
+            if (previous_ != 0)  // 0: no console attached
+            {
+                SetConsoleOutputCP(CP_UTF8);
+            }
+        }
+        ~Utf8Console()
+        {
+            if (previous_ != 0)
+            {
+                SetConsoleOutputCP(previous_);
+            }
+        }
+        Utf8Console(const Utf8Console&)            = delete;
+        Utf8Console& operator=(const Utf8Console&) = delete;
+
+    private:
+        UINT previous_;
+};
+#endif
+
+/* Milliseconds since construction or the previous lap(). */
+class Stopwatch
+{
+    public:
+        long long lap()
+        {
+            const auto now = std::chrono::steady_clock::now();
+            const auto ms  = std::chrono::duration_cast<
+                std::chrono::milliseconds >(now - last_);
+            last_ = now;
+            return static_cast< long long >(ms.count());
+        }
+
+    private:
+        std::chrono::steady_clock::time_point last_ {
+            std::chrono::steady_clock::now()};
+};
+
+/* Set up logging. A log file the user named must open, or the run stops;
+ * the default one may fail (say, a read-only current directory), and the
+ * log then goes to the console alone. Returns false if there is no logger. */
+bool start_logging(const Options& options)
+{
+    try
+    {
+        init_logger(options.log_file, options.log_level);
+        return true;
+    } catch (const std::exception& e)
+    {
+        if (options.log_file_given)
+        {
+            std::cerr << "error: cannot open log file "
+                      << to_utf8(options.log_file) << ": " << e.what()
+                      << '\n';
+            return false;
+        }
+        try
+        {
+            init_logger({}, options.log_level);
+        } catch (const std::exception& console_error)
+        {
+            std::cerr << "error: cannot set up logging: "
+                      << console_error.what() << '\n';
+            return false;
+        }
+        spdlog::warn("cannot open the default log file {}: {}; logging to "
+                     "the console only",
+                     to_utf8(options.log_file), e.what());
+        return true;
+    }
+}
+
 /* How many failed files the end-of-run list names before it stops. */
 constexpr std::size_t max_listed_failures = 20;
 
@@ -57,16 +139,21 @@ void log_missing_input(const PomResultList& results,
 
 int run(const Options& options)
 {
-    spdlog::info("deps_filter started: include={}, output={}, filter={}, "
-                 "format={}, mode={}, jobs={}",
-                 to_utf8(options.include), to_utf8(options.output),
-                 to_utf8(options.filter), options.format,
-                 to_string(options.mode), options.jobs);
+    spdlog::info("{} started: include={}, output={}, filter={}, format={}, "
+                 "mode={}, jobs={}, log level={}",
+                 version_text(), to_utf8(options.include),
+                 to_utf8(options.output), to_utf8(options.filter),
+                 options.format, to_string(options.mode), options.jobs,
+                 spdlog::level::to_string_view(options.log_level));
+
+    Stopwatch total;
+    Stopwatch clock;
 
     // read the rules first: a bad filter file should fail before any work
     const FilterRules rules = load_filter_rules(options.filter);
 
     const PomDiscovery discovery = find_pom_files(options.include);
+    const long long    walk_ms   = clock.lap();
     if (discovery.files.empty())
     {
         spdlog::warn("no pom files found under {}", to_utf8(options.include));
@@ -74,6 +161,7 @@ int run(const Options& options)
 
     const PomResultList results =
         read_pom_files(discovery.files, options.mode, options.jobs);
+    const long long read_ms = clock.lap();
     // one warning/error line per problem, in file order, after the parallel
     // read: the log is the same whatever the mode and job count
     log_pom_results(results);
@@ -82,9 +170,11 @@ int run(const Options& options)
     const DependencyList dependencies = merge_dependencies(results);
     const FilteredDependencies filtered =
         filter_dependencies(dependencies, rules);
+    const long long filter_ms = clock.lap();
 
     const auto report =
         write_report(filtered, options.include, options.output, options.format);
+    const long long report_ms = clock.lap();
 
     spdlog::info("summary: {} pom files: {} read cleanly, {} read with "
                  "warnings ({} warnings in all), {} skipped as not a pom, "
@@ -94,6 +184,9 @@ int run(const Options& options)
     spdlog::info("summary: {} unique dependencies: {} new, {} confirmed",
                  dependencies.size(), filtered.new_deps.size(),
                  filtered.confirmed_deps.size());
+    spdlog::info("summary: {} ms in all: rules and directory walk {} ms, "
+                 "reading {} ms, merging and filtering {} ms, report {} ms",
+                 total.lap(), walk_ms, read_ms, filter_ms, report_ms);
 
     if (read.failed > 0 || !discovery.errors.empty())
     {
@@ -117,8 +210,8 @@ int main(int argc, char* argv[])
     using namespace deps_filter::app;
 
 #ifdef _WIN32
-    // log and console output are UTF-8
-    SetConsoleOutputCP(CP_UTF8);
+    // log and console output are UTF-8 until main returns
+    const Utf8Console utf8_console;
 #endif
 
     int  exit_code = exit_ok;
@@ -128,13 +221,8 @@ int main(int argc, char* argv[])
         return exit_code;
     }
 
-    try
+    if (!start_logging(*options))
     {
-        init_logger(options->log_file, options->log_level);
-    } catch (const std::exception& e)
-    {
-        std::cerr << "error: cannot set up logging to "
-                  << to_utf8(options->log_file) << ": " << e.what() << '\n';
         return exit_failure;
     }
 

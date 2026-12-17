@@ -44,8 +44,9 @@ deps_filter --include D:\code\shop --filter filter.ini --output D:\reports
 | `--format` | `xlsx` | report format (only xlsx for now) |
 | `--mode` | `thread_pool` | `sequential`, `thread_pool` (standard library), and with folly `folly_thread_pool`, `folly_future` |
 | `-j, --jobs` | hardware threads | worker threads for the concurrent modes, 1 to 1024 |
-| `--log-file` | `filter.log` | log file, rotated at 1 MiB, 3 files kept |
+| `--log-file` | `filter.log` | log file, rotated at 1 MiB, 3 files kept; missing directories are created |
 | `--log-level` | `info` | `trace` … `critical`, `off` |
+| `--version` | | print the version and exit |
 
 `--format`, `--mode` and `--log-level` values are case-insensitive. On
 Windows the command line is read as Unicode, so paths in any language work
@@ -69,7 +70,13 @@ the report incomplete. Warnings and errors about pom files are logged in file
 order once all files are read, so the log is the same for every `--mode` and
 `-j`. The run ends with a summary: files read cleanly, with warnings, skipped,
 failed; unique, new and confirmed dependencies; and, if the report is
-incomplete, the files missing from it.
+incomplete, the files missing from it. It also gives the time spent in each
+phase.
+
+A log file named with `--log-file` must open, or the run stops with exit
+code 1. If the default `filter.log` cannot be opened (a read-only current
+directory, say), the run goes on and logs to the console only, with a
+warning.
 
 ## Source layout
 
