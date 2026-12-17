@@ -3,6 +3,7 @@
 #include "core/text.h"
 
 #include <cstddef>
+#include <fmt/format.h>
 #include <fstream>
 #include <spdlog/spdlog.h>
 #include <stdexcept>
@@ -57,15 +58,15 @@ void write_xlsx(const FilteredDependencies&  filtered,
     std::ofstream out(dest_file, std::ios::binary | std::ios::trunc);
     if (!out)
     {
-        throw std::runtime_error("cannot create report file " +
-                                 to_utf8(dest_file));
+        throw std::runtime_error(
+            fmt::format("cannot create report file {}", to_utf8(dest_file)));
     }
     wb.save(out);
     out.flush();
     if (!out)
     {
-        throw std::runtime_error("error while writing report file " +
-                                 to_utf8(dest_file));
+        throw std::runtime_error(fmt::format(
+            "error while writing report file {}", to_utf8(dest_file)));
     }
 }
 }  // namespace
@@ -108,9 +109,9 @@ std::filesystem::path report_path(const std::filesystem::path& output_directory,
                                   const std::filesystem::path& input_directory,
                                   std::string_view             format)
 {
-    const std::string file_name = "统一技术栈使用情况说明-" +
-                                  project_name_of(input_directory) + "." +
-                                  std::string(format);
+    const std::string file_name =
+        fmt::format("统一技术栈使用情况说明-{}.{}",
+                    project_name_of(input_directory), format);
     return output_directory / path_from_utf8(file_name);
 }
 
@@ -127,17 +128,17 @@ std::filesystem::path write_report(
 {
     if (!is_supported_format(format))
     {
-        throw std::invalid_argument("unsupported output format: " +
-                                    std::string(format));
+        throw std::invalid_argument(
+            fmt::format("unsupported output format: {}", format));
     }
 
     std::error_code ec;
     std::filesystem::create_directories(output_directory, ec);
     if (ec)
     {
-        throw std::runtime_error("cannot create output directory " +
-                                 to_utf8(output_directory) + ": " +
-                                 ec.message());
+        throw std::runtime_error(
+            fmt::format("cannot create output directory {}: {}",
+                        to_utf8(output_directory), ec.message()));
     }
 
     const auto dest_file =

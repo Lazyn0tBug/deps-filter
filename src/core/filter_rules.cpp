@@ -3,8 +3,8 @@
 #include "core/text.h"
 
 #include <algorithm>
-#include <boost/algorithm/string.hpp>
 #include <cstddef>
+#include <fmt/format.h>
 #include <fstream>
 #include <iterator>
 #include <spdlog/spdlog.h>
@@ -18,8 +18,8 @@ FilterRules load_filter_rules(const std::filesystem::path& filter_file)
     std::ifstream in(filter_file);
     if (!in)
     {
-        throw std::runtime_error("cannot open filter file " +
-                                 to_utf8(filter_file));
+        throw std::runtime_error(
+            fmt::format("cannot open filter file {}", to_utf8(filter_file)));
     }
 
     FilterRules rules;
@@ -41,8 +41,8 @@ FilterRules load_filter_rules(const std::filesystem::path& filter_file)
     }
     if (in.bad())
     {
-        throw std::runtime_error("error while reading filter file " +
-                                 to_utf8(filter_file));
+        throw std::runtime_error(fmt::format(
+            "error while reading filter file {}", to_utf8(filter_file)));
     }
 
     if (rules.empty())
@@ -56,19 +56,23 @@ FilterRules load_filter_rules(const std::filesystem::path& filter_file)
     return rules;
 }
 
-std::set< std::string > split_words(const std::string& text)
+std::set< std::string > split_words(std::string_view text)
 {
-    std::vector< std::string > words;
-    boost::split(words, text, boost::is_any_of("- "), boost::token_compress_on);
-    std::set< std::string > result;
-    for (auto& word : words)
+    constexpr std::string_view separators = "- ";
+    std::set< std::string >    words;
+    std::size_t                start = 0;
+    while (start < text.size())
     {
-        if (!word.empty())
+        const std::size_t end =
+            std::min(text.find_first_of(separators, start), text.size());
+        if (end > start)  // consecutive separators give no empty word
         {
-            result.insert(to_lower(std::move(word)));
+            words.insert(
+                to_lower(std::string(text.substr(start, end - start))));
         }
+        start = end + 1;
     }
-    return result;
+    return words;
 }
 
 bool matches_rule(const std::string& artifact_id, const std::string& rule)

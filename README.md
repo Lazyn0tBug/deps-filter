@@ -8,6 +8,9 @@ compliance note. The result is an xlsx report.
 ## Build
 
 Dependencies come from vcpkg (manifest mode, `vcpkg.json`); set `VCPKG_ROOT`.
+They are pugixml, spdlog, fmt, CLI11 and xlnt; folly only with the `folly`
+feature. A C++20 compiler is required: Visual Studio 2022 on Windows; on Linux it
+is built with GCC 13 and Clang 18.
 
 ```sh
 # Windows, Visual Studio 2022

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <exception>
+#include <fmt/format.h>
 #include <pugixml.hpp>
 #include <spdlog/spdlog.h>
 #include <string>
@@ -69,9 +70,8 @@ PomResult read_pom_file(const std::filesystem::path& file) noexcept
         const pugi::xml_parse_result parsed = doc.load_file(file.c_str());
         if (!parsed)
         {
-            result.error = std::string("XML parse error: ") +
-                           parsed.description() + " at offset " +
-                           std::to_string(parsed.offset);
+            result.error = fmt::format("XML parse error: {} at offset {}",
+                                       parsed.description(), parsed.offset);
             return result;
         }
 

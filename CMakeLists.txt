@@ -20,10 +20,8 @@ get_property(_deps_filter_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG
 if(NOT _deps_filter_multi_config AND NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
-set(CMAKE_DEBUG_POSTFIX _d)
 
 find_package(Threads REQUIRED)
-find_package(Boost CONFIG REQUIRED)
 find_package(CLI11 CONFIG REQUIRED)
 find_package(pugixml CONFIG REQUIRED)
 find_package(fmt CONFIG REQUIRED)
@@ -41,13 +39,15 @@ add_library(deps_filter_core STATIC
     src/core/report.cpp
     src/core/text.cpp)
 target_include_directories(deps_filter_core PUBLIC src)
+# PUBLIC: the headers themselves need C++20 (operator<=>), so anything that
+# links the library, such as the tests, is compiled as C++20 too
+target_compile_features(deps_filter_core PUBLIC cxx_std_20)
 target_link_libraries(deps_filter_core
     PUBLIC
         fmt::fmt
         spdlog::spdlog
     PRIVATE
         Threads::Threads
-        Boost::headers
         pugixml::pugixml
         xlnt::xlnt)
 

@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace deps_filter
@@ -22,7 +23,7 @@ FilterRules load_filter_rules(const std::filesystem::path& filter_file);
 
 /* Lower-case words of an artifact id, split at '-' and ' ', without empty
  * words. */
-std::set< std::string > split_words(const std::string& text);
+std::set< std::string > split_words(std::string_view text);
 
 /*
  * True when the artifact id and the rule share a word. This rule is known to

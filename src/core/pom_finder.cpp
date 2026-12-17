@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <fmt/format.h>
 #include <spdlog/spdlog.h>
 #include <stdexcept>
 #include <string_view>
@@ -33,8 +34,10 @@ PomDiscovery find_pom_files(const fs::path& input_directory)
     std::error_code ec;
     if (!fs::is_directory(input_directory, ec))
     {
-        throw std::runtime_error("input directory " + to_utf8(input_directory) +
-                                 " does not exist or is not a directory");
+        throw std::runtime_error(
+            fmt::format("input directory {} does not exist or is not a "
+                        "directory",
+                        to_utf8(input_directory)));
     }
 
     PomDiscovery discovery;
@@ -42,9 +45,9 @@ PomDiscovery find_pom_files(const fs::path& input_directory)
         input_directory, fs::directory_options::skip_permission_denied, ec);
     if (ec)
     {
-        throw std::runtime_error("cannot read directory " +
-                                 to_utf8(input_directory) + ": " +
-                                 ec.message());
+        throw std::runtime_error(fmt::format("cannot read directory {}: {}",
+                                             to_utf8(input_directory),
+                                             ec.message()));
     }
 
     const auto end = fs::recursive_directory_iterator();
@@ -75,8 +78,9 @@ PomDiscovery find_pom_files(const fs::path& input_directory)
         {
             // the iterator state after a failed increment is unspecified, so
             // stop instead of risking an endless loop on the same entry
-            discovery.errors.push_back("directory walk stopped after " +
-                                       to_utf8(current) + ": " + ec.message());
+            discovery.errors.push_back(
+                fmt::format("directory walk stopped after {}: {}",
+                            to_utf8(current), ec.message()));
             spdlog::error("{}", discovery.errors.back());
             break;
         }

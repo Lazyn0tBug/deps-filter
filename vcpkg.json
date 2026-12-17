@@ -3,7 +3,6 @@
   "version": "0.2.0",
   "description": "Collect Maven dependencies from pom files and split them by an allow-list",
   "dependencies": [
-    "boost-algorithm",
     "cli11",
     "fmt",
     "pugixml",
