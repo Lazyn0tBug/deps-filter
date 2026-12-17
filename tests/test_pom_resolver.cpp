@@ -424,3 +424,47 @@ TEST_CASE("resolve_poms: properties that refer to each other are warned "
     CHECK(tree.results[1].warnings.empty());
     CHECK(tree.results[1].project == Dependency {});
 }
+
+TEST_CASE("drop_project_modules takes out the project's own poms")
+{
+    TempDir dir;
+    write_file(dir / "pom.xml",
+               pom("", "<groupId>shop</groupId><artifactId>shop</artifactId>",
+                   "", ""));
+    write_file(
+        dir / "core/pom.xml",
+        pom("<parent><groupId>shop</groupId><artifactId>shop</artifactId>"
+            "</parent>",
+            "<artifactId>shop-core</artifactId>", "",
+            dependency("org.slf4j", "slf4j-api")));
+    write_file(
+        dir / "web/pom.xml",
+        pom("<parent><groupId>shop</groupId><artifactId>shop</artifactId>"
+            "</parent>",
+            "<artifactId>shop-web</artifactId>", "",
+            dependency("${project.groupId}", "shop-core") +
+                // same artifactId, another group: not a module
+                dependency("other", "shop-core")));
+    write_file(dir / "broken/pom.xml", "<project>");
+    const Tree tree = resolve_tree(
+        dir, {"broken/pom.xml", "core/pom.xml", "pom.xml", "web/pom.xml"});
+
+    DependencyList       dependencies = merge_dependencies(tree.results);
+    const DependencyList dropped =
+        drop_project_modules(dependencies, tree.results);
+    CHECK(dropped == DependencyList {
+                         {"shop", "shop-core"}
+    });
+    CHECK(dependencies == DependencyList {
+                              {"org.slf4j", "slf4j-api"},
+                              {    "other", "shop-core"}
+    });
+
+    DependencyList none {
+        {"a", "b"}
+    };
+    CHECK(drop_project_modules(none, {}).empty());
+    CHECK(none == DependencyList {
+                      {"a", "b"}
+    });
+}

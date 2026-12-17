@@ -524,4 +524,38 @@ ResolveSummary resolve_poms(PomResultList& results)
 {
     return Resolver(results).run();
 }
+
+DependencyList drop_project_modules(DependencyList&      dependencies,
+                                    const PomResultList& results)
+{
+    // the first pom with a coordinate names it in the log
+    std::map< Dependency, const fs::path* > modules;
+    for (const auto& result : results)
+    {
+        if (result.status == PomStatus::read &&
+            !result.project.artifact_id.empty())
+        {
+            modules.emplace(result.project, &result.file);
+        }
+    }
+
+    DependencyList dropped;
+    std::erase_if(dependencies,
+                  [&](const Dependency& dependency)
+                  {
+                      const auto found = modules.find(dependency);
+                      if (found == modules.end())
+                      {
+                          return false;
+                      }
+                      spdlog::info("{} is a module of this project ({}); "
+                                   "not in the report",
+                                   dependency.to_string(),
+                                   to_utf8(*found->second));
+                      dropped.push_back(dependency);
+                      return true;
+                  });
+    std::ranges::sort(dropped);
+    return dropped;
+}
 }  // namespace deps_filter

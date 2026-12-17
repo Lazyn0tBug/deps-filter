@@ -171,7 +171,9 @@ int run(const Options& options)
     log_pom_results(results);
     const PomReadSummary read = summarize(results);
 
-    const DependencyList dependencies = merge_dependencies(results);
+    DependencyList       dependencies = merge_dependencies(results);
+    const DependencyList modules =
+        drop_project_modules(dependencies, results);
     const OriginIndex    origins      = index_origins(results);
     const FilteredDependencies filtered =
         filter_dependencies(dependencies, rules);
@@ -193,9 +195,10 @@ int run(const Options& options)
                  "written",
                  resolved.local_parents, resolved.external_parents,
                  resolved.expanded_entries, resolved.unexpanded_entries);
-    spdlog::info("summary: {} unique dependencies: {} new, {} confirmed",
+    spdlog::info("summary: {} unique dependencies: {} new, {} confirmed; "
+                 "{} modules of this project left out",
                  dependencies.size(), filtered.new_deps.size(),
-                 filtered.confirmed_deps.size());
+                 filtered.confirmed_deps.size(), modules.size());
     spdlog::info("summary: {} filter rules: {} decided no dependency, {} "
                  "dependencies would be decided the other way if case were "
                  "ignored",

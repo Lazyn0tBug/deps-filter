@@ -116,8 +116,14 @@ so the same tree gives the same report on every machine.
   to each other in a loop, and parents that lead back to a pom, are warned
   about too.
 
-The summary counts the parents found in the tree and outside it, and the
-entries whose `${...}` were expanded or left as written. Versions are not
+- **The project's own modules.** A dependency that is one of the poms
+  read (after inheriting and expanding its groupId), such as a web module
+  using the core module, is not third-party code: it is left out of the
+  report, with an info line naming its pom.
+
+The summary counts the parents found in the tree and outside it, the
+entries whose `${...}` were expanded or left as written, and the modules
+left out. Versions are not
 in the report or the rules yet.
 
 ### Filter rules

@@ -123,7 +123,8 @@ deps_filter_cli_test(clean_upper_case EXIT 0 REPORT ON LOG
 
 # a multi-module tree with an outside parent, properties and a profile:
 # the properties are expanded through the parent, one that is defined
-# nowhere is warned about and left as written, the run succeeds
+# nowhere is warned about and left as written, a module used by another
+# module is left out of the report, the run succeeds
 deps_filter_cli_test(maven_tree EXIT 0 REPORT ON LOG
     ARGS -i "${_data}/maven" -o "${CMAKE_CURRENT_BINARY_DIR}/cli/maven_tree"
          -f "${_filter}"
@@ -131,7 +132,8 @@ deps_filter_cli_test(maven_tree EXIT 0 REPORT ON LOG
            "\\[warning\\] .*web[/\\\\]pom\\.xml: .*:mystery in dependencies: property undefined\\.group is not defined \\(an outside parent may define it\\)"
            "summary: 3 pom files: 2 read cleanly, 1 read with warnings"
            "summary: parents: 2 found among the poms read, 1 outside them.*4 entries expanded, 1 left as written"
-           "summary: 5 unique dependencies: 3 new, 2 confirmed"
+           "com\\.example\\.shop:shop-core is a module of this project \\([^)]*core[/\\\\]pom\\.xml\\)"
+           "summary: 4 unique dependencies: 2 new, 2 confirmed. 1 modules of this project left out"
     REJECT "\\[error\\]")
 
 # a tree with a broken pom, a non-pom XML and a warning: exit 3, the report

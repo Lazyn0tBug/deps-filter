@@ -71,4 +71,14 @@ struct ResolveSummary
  * how the poms were read.
  */
 ResolveSummary resolve_poms(PomResultList& results);
+
+/*
+ * Take out of `dependencies` those that are poms of this project
+ * themselves (result.project of a pom that was read, as set by
+ * resolve_poms): a module that uses another module, or the project's own
+ * BOM. They are not third-party code, so there is nothing to confirm.
+ * Each is logged at info with its pom. Returns them, sorted.
+ */
+DependencyList drop_project_modules(DependencyList&      dependencies,
+                                    const PomResultList& results);
 }  // namespace deps_filter
