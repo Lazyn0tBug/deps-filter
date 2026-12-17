@@ -92,5 +92,13 @@ foreach(_target IN ITEMS deps_filter_core deps_filter)
         if(DEPS_FILTER_WARNINGS_AS_ERRORS)
             target_compile_options(${_target} PRIVATE -Werror)
         endif()
+        # GCC (seen with 13.3) inlines fmt 9's bigint code from the headers
+        # into our files and then reports a memmove in it as out of bounds:
+        # a false positive in fmt's code, not ours, that comes and goes with
+        # inlining (-Warray-bounds, then -Wstringop-overflow for the same
+        # memmove). Silenced only for GCC with fmt older than 10.
+        if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND fmt_VERSION VERSION_LESS 10)
+            target_compile_options(${_target} PRIVATE -Wno-array-bounds -Wno-stringop-overflow)
+        endif()
     endif()
 endforeach()

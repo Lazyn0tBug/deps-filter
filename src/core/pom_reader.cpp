@@ -31,29 +31,31 @@ Dependency read_coordinate(pugi::xml_node   node,
     return dep;
 }
 
-/* Append the children of `container` named `child`, skipping (and logging)
- * entries without an artifactId. */
+/* Append the children of `container` named `child` to result.dependencies.
+ * An entry without an artifactId is skipped and an entry without a groupId
+ * is kept; both leave a warning in result.warnings. */
 void collect(pugi::xml_node container, const char* child,
-             std::string_view             default_group_id,
-             const std::filesystem::path& file, std::string_view section,
-             DependencyList& out)
+             std::string_view default_group_id, std::string_view section,
+             PomResult& result)
 {
     for (pugi::xml_node node : container.children(child))
     {
         Dependency dep = read_coordinate(node, default_group_id);
         if (dep.artifact_id.empty())
         {
-            spdlog::warn("{}: <{}> in {} without artifactId at offset {}, "
-                         "skipped",
-                         to_utf8(file), child, section, node.offset_debug());
+            result.warnings.push_back(
+                fmt::format("<{}> in {} without artifactId at offset {}, "
+                            "skipped",
+                            child, section, node.offset_debug()));
             continue;
         }
         if (dep.group_id.empty())
         {
-            spdlog::warn("{}: {} in {} has no groupId", to_utf8(file),
-                         dep.artifact_id, section);
+            result.warnings.push_back(
+                fmt::format("{} in {} has no groupId at offset {}",
+                            dep.artifact_id, section, node.offset_debug()));
         }
-        out.push_back(std::move(dep));
+        result.dependencies.push_back(std::move(dep));
     }
 }
 
@@ -61,7 +63,8 @@ void collect(pugi::xml_node container, const char* child,
 
 PomResult read_pom_file(const std::filesystem::path& file) noexcept
 {
-    PomResult result {file, {}, {}};
+    PomResult result;
+    result.file = file;
     try
     {
         pugi::xml_document doc;
@@ -70,40 +73,48 @@ PomResult read_pom_file(const std::filesystem::path& file) noexcept
         const pugi::xml_parse_result parsed = doc.load_file(file.c_str());
         if (!parsed)
         {
-            result.error = fmt::format("XML parse error: {} at offset {}",
-                                       parsed.description(), parsed.offset);
+            result.status = PomStatus::failed;
+            result.error  = fmt::format("XML parse error: {} at offset {}",
+                                        parsed.description(), parsed.offset);
             return result;
         }
 
         const pugi::xml_node project = doc.child("project");
         if (!project)
         {
-            result.error = "no <project> root element, not a Maven pom";
+            // e.g. a checkstyle-pom-rules.xml: a file name that matched,
+            // not a missing pom
+            result.status = PomStatus::not_a_pom;
+            result.error  = fmt::format("root element is <{}>, not <project>",
+                                        doc.document_element().name());
             return result;
         }
 
         const pugi::xml_node build = project.child("build");
-        collect(project.child("dependencies"), "dependency", {}, file,
-                "dependencies", result.dependencies);
+        collect(project.child("dependencies"), "dependency", {},
+                "dependencies", result);
         collect(project.child("dependencyManagement").child("dependencies"),
-                "dependency", {}, file, "dependencyManagement",
-                result.dependencies);
-        collect(build.child("plugins"), "plugin", default_plugin_group_id, file,
-                "build/plugins", result.dependencies);
+                "dependency", {}, "dependencyManagement", result);
+        collect(build.child("plugins"), "plugin", default_plugin_group_id,
+                "build/plugins", result);
         collect(build.child("pluginManagement").child("plugins"), "plugin",
-                default_plugin_group_id, file, "build/pluginManagement",
-                result.dependencies);
+                default_plugin_group_id, "build/pluginManagement", result);
 
-        spdlog::debug("{}: {} dependencies", to_utf8(file),
-                      result.dependencies.size());
+        spdlog::debug("{}: {} dependencies, {} warnings", to_utf8(file),
+                      result.dependencies.size(), result.warnings.size());
     } catch (const std::exception& e)
     {
+        // a half-read file is a failed file: keep nothing of it
         result.dependencies.clear();
-        result.error = e.what();
+        result.warnings.clear();
+        result.status = PomStatus::failed;
+        result.error  = e.what();
     } catch (...)
     {
         result.dependencies.clear();
-        result.error = "unknown error";
+        result.warnings.clear();
+        result.status = PomStatus::failed;
+        result.error  = "unknown error";
     }
     return result;
 }
@@ -121,6 +132,63 @@ PomResultList read_pom_files(const PathList& files, ConcurrencyMode mode,
                     results[i] = read_pom_file(files[i]);
                 });
     return results;
+}
+
+PomReadSummary summarize(const PomResultList& results)
+{
+    PomReadSummary summary;
+    summary.files = results.size();
+    for (const auto& result : results)
+    {
+        switch (result.status)
+        {
+        case PomStatus::read:
+            if (result.warnings.empty())
+            {
+                ++summary.clean;
+            } else
+            {
+                ++summary.with_warnings;
+                summary.warnings += result.warnings.size();
+            }
+            break;
+        case PomStatus::not_a_pom:
+            ++summary.not_a_pom;
+            break;
+        case PomStatus::failed:
+            ++summary.failed;
+            break;
+        }
+    }
+    return summary;
+}
+
+void log_pom_results(const PomResultList& results)
+{
+    for (const auto& result : results)
+    {
+        if (result.clean())
+        {
+            continue;
+        }
+        const std::string file = to_utf8(result.file);
+        for (const auto& warning : result.warnings)
+        {
+            spdlog::warn("{}: {}", file, warning);
+        }
+        switch (result.status)
+        {
+        case PomStatus::read:
+            break;
+        case PomStatus::not_a_pom:
+            spdlog::warn("{}: skipped, not a Maven pom: {}", file,
+                         result.error);
+            break;
+        case PomStatus::failed:
+            spdlog::error("{}: cannot read: {}", file, result.error);
+            break;
+        }
+    }
 }
 
 DependencyList merge_dependencies(const PomResultList& results)

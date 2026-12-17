@@ -21,6 +21,40 @@ namespace deps_filter::app
 {
 namespace
 {
+/* How many failed files the end-of-run list names before it stops. */
+constexpr std::size_t max_listed_failures = 20;
+
+void log_missing_input(const PomResultList& results,
+                       const PomDiscovery&  discovery)
+{
+    std::size_t listed = 0;
+    std::size_t failed = 0;
+    for (const auto& result : results)
+    {
+        if (!result.failed())
+        {
+            continue;
+        }
+        ++failed;
+        if (listed < max_listed_failures)
+        {
+            ++listed;
+            spdlog::warn("not in the report: {} ({})", to_utf8(result.file),
+                         result.error);
+        }
+    }
+    if (failed > listed)
+    {
+        spdlog::warn("not in the report: {} more pom files, see the errors "
+                     "above",
+                     failed - listed);
+    }
+    for (const auto& error : discovery.errors)
+    {
+        spdlog::warn("not searched: {}", error);
+    }
+}
+
 int run(const Options& options)
 {
     spdlog::info("deps_filter started: include={}, output={}, filter={}, "
@@ -40,36 +74,38 @@ int run(const Options& options)
 
     const PomResultList results =
         read_pom_files(discovery.files, options.mode, options.jobs);
-
-    std::size_t failed = 0;
-    for (const auto& result : results)
-    {
-        if (!result.ok())
-        {
-            ++failed;
-            spdlog::error("failed to read {}: {}", to_utf8(result.file),
-                          result.error);
-        }
-    }
+    // one warning/error line per problem, in file order, after the parallel
+    // read: the log is the same whatever the mode and job count
+    log_pom_results(results);
+    const PomReadSummary read = summarize(results);
 
     const DependencyList dependencies = merge_dependencies(results);
-    spdlog::info("{} of {} pom files read, {} unique dependencies",
-                 results.size() - failed, results.size(), dependencies.size());
-
     const FilteredDependencies filtered =
         filter_dependencies(dependencies, rules);
 
     const auto report =
         write_report(filtered, options.include, options.output, options.format);
 
-    if (failed > 0 || !discovery.errors.empty())
+    spdlog::info("summary: {} pom files: {} read cleanly, {} read with "
+                 "warnings ({} warnings in all), {} skipped as not a pom, "
+                 "{} failed; {} directory walk errors",
+                 read.files, read.clean, read.with_warnings, read.warnings,
+                 read.not_a_pom, read.failed, discovery.errors.size());
+    spdlog::info("summary: {} unique dependencies: {} new, {} confirmed",
+                 dependencies.size(), filtered.new_deps.size(),
+                 filtered.confirmed_deps.size());
+
+    if (read.failed > 0 || !discovery.errors.empty())
     {
+        // repeat what is missing at the end, where it is seen; the full
+        // reasons are above, at the files themselves
+        log_missing_input(results, discovery);
         spdlog::warn("report {} is incomplete: {} pom files could not be "
                      "read, {} directory walk errors",
-                     to_utf8(report), failed, discovery.errors.size());
+                     to_utf8(report), read.failed, discovery.errors.size());
         return exit_partial_input;
     }
-    spdlog::info("done");
+    spdlog::info("report {} is complete", to_utf8(report));
     return exit_ok;
 }
 }  // namespace

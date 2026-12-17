@@ -29,19 +29,36 @@ struct Dependency
 using DependencyList = std::vector< Dependency >;
 using PathList       = std::vector< std::filesystem::path >;
 
+/* How reading one pom file ended. */
+enum class PomStatus
+{
+    read,       // read; it may still have warnings
+    not_a_pom,  // well-formed XML whose root is not <project>: skipped
+    failed,     // could not be read; its dependencies are missing
+};
+
 /*
  * What reading one pom file produced. A file that could not be read keeps
- * its error so the run can report it instead of silently dropping it.
+ * the reason so the run can report it instead of silently dropping it;
+ * problems that did not stop the read (an entry skipped, a field missing)
+ * are kept as warnings. Both are logged by the caller, in file order, so
+ * the log reads the same whatever the concurrency mode.
  */
 struct PomResult
 {
-        std::filesystem::path file;
-        DependencyList        dependencies;
-        std::string           error;  // empty when the file was read
+        std::filesystem::path      file;
+        DependencyList             dependencies;
+        std::vector< std::string > warnings;
+        PomStatus                  status {PomStatus::read};
+        std::string                error;  // why it was not read, else empty
 
-        bool ok() const
+        bool failed() const
         {
-            return error.empty();
+            return status == PomStatus::failed;
+        }
+        bool clean() const
+        {
+            return status == PomStatus::read && warnings.empty();
         }
 };
 

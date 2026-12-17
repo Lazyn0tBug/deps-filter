@@ -59,6 +59,14 @@ Exit codes: `0` report written and every pom read; `1` failure, no report;
 `2` bad command line; `3` report written but incomplete: some pom files could not be read or the
 directory walk stopped early (see the log).
 
+A file whose name looks like a pom but whose root element is not `<project>`
+(say `checkstyle-pom-rules.xml`) is skipped with a warning and does not make
+the report incomplete. Warnings and errors about pom files are logged in file
+order once all files are read, so the log is the same for every `--mode` and
+`-j`. The run ends with a summary: files read cleanly, with warnings, skipped,
+failed; unique, new and confirmed dependencies; and, if the report is
+incomplete, the files missing from it.
+
 ## Source layout
 
 | path | content |
