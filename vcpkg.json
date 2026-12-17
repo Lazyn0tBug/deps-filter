@@ -5,7 +5,7 @@
   "dependencies": [
     "boost-algorithm",
     "boost-asio",
-    "boost-program-options",
+    "cli11",
     "fmt",
     "pugixml",
     "spdlog",

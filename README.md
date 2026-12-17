@@ -40,9 +40,13 @@ deps_filter --include D:\code\shop --filter filter.ini --output D:\reports
 | `-f, --filter` | `filter.ini` | rule file; one rule per line, `#` starts a comment |
 | `--format` | `xlsx` | report format (only xlsx for now) |
 | `--mode` | `boost_thread_pool` | `sequential`, `boost_thread_pool`, and with folly `folly_thread_pool`, `folly_future` |
-| `-j, --jobs` | hardware threads | worker threads for the concurrent modes |
+| `-j, --jobs` | hardware threads | worker threads for the concurrent modes, 1 to 1024 |
 | `--log-file` | `filter.log` | log file, rotated at 1 MiB, 3 files kept |
 | `--log-level` | `info` | `trace` … `critical`, `off` |
+
+`--format`, `--mode` and `--log-level` values are case-insensitive. On
+Windows the command line is read as Unicode, so paths in any language work
+regardless of the system code page.
 
 The report is `统一技术栈使用情况说明-<project>.xlsx`, `<project>` being the
 last component of the include directory. Directories `target`, `node_modules`,

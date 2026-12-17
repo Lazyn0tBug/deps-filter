@@ -2,8 +2,8 @@
 #pragma once
 
 #include <optional>
-#include <string>
 #include <string_view>
+#include <vector>
 
 namespace deps_filter
 {
@@ -22,12 +22,15 @@ enum class ConcurrencyMode
 #endif
 };
 
+inline constexpr ConcurrencyMode default_concurrency_mode =
+    ConcurrencyMode::boost_thread_pool;
+
 std::string_view to_string(ConcurrencyMode mode);
 
 /* Strict parse: an unknown or not-built mode is an error, never a silent
  * fallback to another backend. */
 std::optional< ConcurrencyMode > parse_concurrency_mode(std::string_view text);
 
-/* "sequential, boost_thread_pool, ..." for help and error messages. */
-std::string concurrency_mode_list();
+/* Names of every mode built into this program, for the command line. */
+std::vector< std::string_view > concurrency_mode_names();
 }  // namespace deps_filter

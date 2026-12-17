@@ -27,7 +27,7 @@ struct Options
         std::filesystem::path     filter;
         std::filesystem::path     log_file;
         std::string               format;
-        ConcurrencyMode           mode {ConcurrencyMode::boost_thread_pool};
+        ConcurrencyMode           mode {default_concurrency_mode};
         std::size_t               jobs {1};
         spdlog::level::level_enum log_level {spdlog::level::info};
 };

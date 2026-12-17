@@ -44,17 +44,13 @@ std::optional< ConcurrencyMode > parse_concurrency_mode(std::string_view text)
     return std::nullopt;
 }
 
-std::string concurrency_mode_list()
+std::vector< std::string_view > concurrency_mode_names()
 {
-    std::string list;
+    std::vector< std::string_view > names;
     for (const auto& entry : mode_names)
     {
-        if (!list.empty())
-        {
-            list += ", ";
-        }
-        list += entry.name;
+        names.push_back(entry.name);
     }
-    return list;
+    return names;
 }
 }  // namespace deps_filter

@@ -23,7 +23,8 @@ endif()
 set(CMAKE_DEBUG_POSTFIX _d)
 
 find_package(Threads REQUIRED)
-find_package(Boost CONFIG REQUIRED COMPONENTS program_options)
+find_package(Boost CONFIG REQUIRED)
+find_package(CLI11 CONFIG REQUIRED)
 find_package(pugixml CONFIG REQUIRED)
 find_package(fmt CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
@@ -55,7 +56,7 @@ add_executable(deps_filter
     src/app/options.cpp)
 target_link_libraries(deps_filter PRIVATE
     deps_filter_core
-    Boost::program_options)
+    CLI11::CLI11)
 
 if(DEPS_FILTER_WITH_FOLLY)
     find_package(folly CONFIG REQUIRED)
