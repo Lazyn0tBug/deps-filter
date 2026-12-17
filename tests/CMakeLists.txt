@@ -8,6 +8,7 @@ add_executable(deps_filter_tests
     test_filter_rules.cpp
     test_pom_finder.cpp
     test_pom_reader.cpp
+    test_pom_resolver.cpp
     test_report.cpp
     test_text.cpp)
 # xlnt only to read the written report back
@@ -119,6 +120,19 @@ deps_filter_cli_test(clean_upper_case EXIT 0 REPORT ON LOG
     ARGS -i "${_data}/项目" -o "${CMAKE_CURRENT_BINARY_DIR}/cli/clean_upper_case"
          -f "${_filter}" --mode SEQUENTIAL --format XLSX --log-level INFO
     EXPECT "mode=sequential")
+
+# a multi-module tree with an outside parent, properties and a profile:
+# the properties are expanded through the parent, one that is defined
+# nowhere is warned about and left as written, the run succeeds
+deps_filter_cli_test(maven_tree EXIT 0 REPORT ON LOG
+    ARGS -i "${_data}/maven" -o "${CMAKE_CURRENT_BINARY_DIR}/cli/maven_tree"
+         -f "${_filter}"
+    EXPECT "pom\\.xml: parent org\\.springframework\\.boot:spring-boot-starter-parent:3\\.2\\.0 is not among the poms read"
+           "\\[warning\\] .*web[/\\\\]pom\\.xml: .*:mystery in dependencies: property undefined\\.group is not defined \\(an outside parent may define it\\)"
+           "summary: 3 pom files: 2 read cleanly, 1 read with warnings"
+           "summary: parents: 2 found among the poms read, 1 outside them.*4 entries expanded, 1 left as written"
+           "summary: 5 unique dependencies: 3 new, 2 confirmed"
+    REJECT "\\[error\\]")
 
 # a tree with a broken pom, a non-pom XML and a warning: exit 3, the report
 # is written and the log says what is missing, the same in every mode

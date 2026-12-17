@@ -44,6 +44,7 @@ add_library(deps_filter_core STATIC
     src/core/logging.cpp
     src/core/pom_finder.cpp
     src/core/pom_reader.cpp
+    src/core/pom_resolver.cpp
     src/core/report.cpp
     src/core/text.cpp
     src/core/types.cpp)

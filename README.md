@@ -90,6 +90,36 @@ is only known when Maven runs; a `dependencyManagement`-only entry may
 never be used. Directories `target`, `node_modules`,
 `.git`, `.svn`, `.hg`, `.idea`, `.gradle` are not searched.
 
+### Parents and properties
+
+Coordinates are read the way Maven would read them, from the poms under
+the include directory alone: no local repository (`~/.m2`) and no network,
+so the same tree gives the same report on every machine.
+
+- **Parent.** Looked for first at `<relativePath>` (default `../pom.xml`; a
+  directory means its `pom.xml`) and taken when that pom has the parent's
+  groupId:artifactId; otherwise among all poms read, by groupId:artifactId,
+  the one with the parent's version first. A parent that is not among them,
+  such as `spring-boot-starter-parent`, is logged at info: what it defines
+  is unknown. A module without its own groupId takes the parent's.
+- **Properties.** `<properties>` are inherited down the parents, a child's
+  value winning. `${...}` in a groupId or artifactId is expanded with
+  `project.groupId`, `project.artifactId`, `project.version` (also the old
+  `pom.*` names), `project.parent.*` and `parent.*`, then the properties of
+  the profile the entry is in, then the inherited properties. Values that
+  refer to other properties are expanded too. `env.*`, system properties
+  and `settings.xml` are not read.
+- **What cannot be expanded** stays as written, with a warning naming the
+  file, the entry and the property, and a hint when an outside parent may
+  define it. No rule can match `${`, so such a dependency stays new: it is
+  checked by hand rather than confirmed by mistake. Properties that refer
+  to each other in a loop, and parents that lead back to a pom, are warned
+  about too.
+
+The summary counts the parents found in the tree and outside it, and the
+entries whose `${...}` were expanded or left as written. Versions are not
+in the report or the rules yet.
+
 ### Filter rules
 
 A dependency in the report is *confirmed* when a rule in the filter file
@@ -150,13 +180,14 @@ warning.
 
 | path | content |
 | --- | --- |
-| `src/core/types.h` | `Dependency`, `PomResult`, `FilteredDependencies` |
+| `src/core/types.*` | `Dependency`, `Origin`, `PomModel`, `PomResult`, `FilteredDependencies` |
 | `src/core/text.*` | ASCII case mapping, trimming, UTF-8 path conversion |
 | `src/core/logging.*` | async console + rotating file logger (spdlog default logger) |
 | `src/core/concurrency.*` | `--mode` names and the backends (`run_indexed`) |
 | `src/core/folly_backend.cpp` | the folly backends, only with `DEPS_FILTER_WITH_FOLLY` |
 | `src/core/pom_finder.*` | directory walk, which files count as poms |
 | `src/core/pom_reader.*` | reading one pom, reading all of them, merging |
+| `src/core/pom_resolver.*` | parents and `${...}` properties over the poms read |
 | `src/core/filter_rules.*` | `filter.ini` and matching |
 | `src/core/report.*` | report file name and the xlsx writer |
 | `src/app/` | command line and `main` |

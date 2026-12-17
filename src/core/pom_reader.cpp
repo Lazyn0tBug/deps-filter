@@ -80,6 +80,45 @@ void collect_sections(pugi::xml_node scope, const std::string& profile,
 /* Maven's id of a profile that does not name one. */
 constexpr std::string_view default_profile_id = "default";
 
+PomCoordinate read_pom_coordinate(pugi::xml_node node)
+{
+    return {trim(node.child_value("groupId")),
+            trim(node.child_value("artifactId")),
+            trim(node.child_value("version"))};
+}
+
+/* <properties> of `scope`: every child element, name -> trimmed text. A
+ * name given twice keeps the later value, as in Maven. */
+PropertyMap read_properties(pugi::xml_node scope)
+{
+    PropertyMap properties;
+    for (pugi::xml_node property : scope.child("properties").children())
+    {
+        if (property.type() == pugi::node_element)
+        {
+            properties[property.name()] = trim(property.child_value());
+        }
+    }
+    return properties;
+}
+
+/* Own coordinate, parent and properties of <project>. */
+void read_model(pugi::xml_node project, PomModel& model)
+{
+    model.own        = read_pom_coordinate(project);
+    model.properties = read_properties(project);
+    if (const pugi::xml_node parent = project.child("parent"))
+    {
+        ParentReference reference;
+        reference.coordinate = read_pom_coordinate(parent);
+        if (const pugi::xml_node relative = parent.child("relativePath"))
+        {
+            reference.relative_path = trim(relative.child_value());
+        }
+        model.parent = std::move(reference);
+    }
+}
+
 }  // namespace
 
 PomResult read_pom_file(const std::filesystem::path& file) noexcept
@@ -111,6 +150,7 @@ PomResult read_pom_file(const std::filesystem::path& file) noexcept
             return result;
         }
 
+        read_model(project, result.model);
         collect_sections(project, {}, result);
         // every profile, active or not: which ones are active is only known
         // when Maven runs, and a dependency left out would go unchecked
@@ -123,6 +163,16 @@ PomResult read_pom_file(const std::filesystem::path& file) noexcept
                 id = default_profile_id;
             }
             collect_sections(profile, id, result);
+            PropertyMap properties = read_properties(profile);
+            if (!properties.empty())
+            {
+                // a later profile with the same id adds to the earlier one
+                auto& merged = result.model.profile_properties[id];
+                for (auto& [name, value] : properties)
+                {
+                    merged[name] = std::move(value);
+                }
+            }
         }
 
         spdlog::debug("{}: {} dependencies, {} warnings", to_utf8(file),
@@ -132,12 +182,14 @@ PomResult read_pom_file(const std::filesystem::path& file) noexcept
         // a half-read file is a failed file: keep nothing of it
         result.entries.clear();
         result.warnings.clear();
+        result.model  = {};
         result.status = PomStatus::failed;
         result.error  = e.what();
     } catch (...)
     {
         result.entries.clear();
         result.warnings.clear();
+        result.model  = {};
         result.status = PomStatus::failed;
         result.error  = "unknown error";
     }

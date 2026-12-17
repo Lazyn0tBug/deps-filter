@@ -5,6 +5,7 @@
 #include "core/logging.h"
 #include "core/pom_finder.h"
 #include "core/pom_reader.h"
+#include "core/pom_resolver.h"
 #include "core/report.h"
 #include "core/text.h"
 
@@ -159,9 +160,12 @@ int run(const Options& options)
         spdlog::warn("no pom files found under {}", to_utf8(options.include));
     }
 
-    const PomResultList results =
+    PomResultList results =
         read_pom_files(discovery.files, options.mode, options.jobs);
-    const long long read_ms = clock.lap();
+    // parents and ${...} need every pom, so this comes after the parallel
+    // read, on this thread
+    const ResolveSummary resolved = resolve_poms(results);
+    const long long      read_ms  = clock.lap();
     // one warning/error line per problem, in file order, after the parallel
     // read: the log is the same whatever the mode and job count
     log_pom_results(results);
@@ -184,6 +188,11 @@ int run(const Options& options)
                  "{} failed; {} places not searched",
                  read.files, read.clean, read.with_warnings, read.warnings,
                  read.not_a_pom, read.failed, discovery.errors.size());
+    spdlog::info("summary: parents: {} found among the poms read, {} "
+                 "outside them; ${{...}}: {} entries expanded, {} left as "
+                 "written",
+                 resolved.local_parents, resolved.external_parents,
+                 resolved.expanded_entries, resolved.unexpanded_entries);
     spdlog::info("summary: {} unique dependencies: {} new, {} confirmed",
                  dependencies.size(), filtered.new_deps.size(),
                  filtered.confirmed_deps.size());
@@ -192,7 +201,8 @@ int run(const Options& options)
                  "ignored",
                  rules.size(), audit.unused, audit.case_only);
     spdlog::info("summary: {} ms in all: rules and directory walk {} ms, "
-                 "reading {} ms, merging and filtering {} ms, report {} ms",
+                 "reading and resolving {} ms, merging and filtering {} ms, "
+                 "report {} ms",
                  total.lap(), walk_ms, read_ms, filter_ms, report_ms);
 
     if (read.failed > 0 || !discovery.errors.empty())

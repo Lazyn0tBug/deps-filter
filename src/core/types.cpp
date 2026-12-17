@@ -18,6 +18,16 @@ std::string_view to_string(PomSection section)
     return "unknown";
 }
 
+std::string PomCoordinate::to_string() const
+{
+    std::string text = group_id + ':' + artifact_id;
+    if (!version.empty())
+    {
+        text += ':' + version;
+    }
+    return text;
+}
+
 std::string Origin::to_string() const
 {
     std::string text;

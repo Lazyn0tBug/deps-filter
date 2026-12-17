@@ -3,7 +3,9 @@
 
 #include <compare>
 #include <filesystem>
+#include <functional>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -75,6 +77,50 @@ using PomEntryList = std::vector< PomEntry >;
  * duplicates, outside profiles first. */
 using OriginIndex = std::map< Dependency, std::vector< Origin > >;
 
+/* <properties> of a pom or of one of its profiles: name -> value, trimmed,
+ * as written (not expanded). */
+using PropertyMap = std::map< std::string, std::string, std::less<> >;
+
+/* groupId, artifactId and version as written in the pom, trimmed; any of
+ * them may be empty or hold ${...}. */
+struct PomCoordinate
+{
+        std::string group_id;
+        std::string artifact_id;
+        std::string version;
+
+        bool operator==(const PomCoordinate&) const = default;
+
+        /* "group:artifact", or "group:artifact:version" with a version. */
+        std::string to_string() const;
+};
+
+/* <parent> of a pom. */
+struct ParentReference
+{
+        PomCoordinate coordinate;
+        // <relativePath>: nullopt when absent (Maven then looks at
+        // ../pom.xml), "" for an empty <relativePath/> (no lookup by path)
+        std::optional< std::string > relative_path;
+
+        bool operator==(const ParentReference&) const = default;
+};
+
+/*
+ * What of a pom, besides its entries, Maven semantics need: its own
+ * coordinate, its parent and its properties. Read as written; the
+ * resolver (pom_resolver.h) puts the poms together.
+ */
+struct PomModel
+{
+        PomCoordinate                     own;  // of <project>
+        std::optional< ParentReference >  parent;
+        PropertyMap                       properties;
+        std::map< std::string, PropertyMap, std::less<> > profile_properties;
+
+        bool operator==(const PomModel&) const = default;
+};
+
 /* How reading one pom file ended. */
 enum class PomStatus
 {
@@ -93,7 +139,13 @@ enum class PomStatus
 struct PomResult
 {
         std::filesystem::path      file;
-        PomEntryList               entries;  // in the order of the file
+        // in the order of the file; after resolve_poms, with ${...} expanded
+        // where the properties are known
+        PomEntryList               entries;
+        PomModel                   model;
+        // this pom's own groupId:artifactId, inherited and expanded; set by
+        // resolve_poms
+        Dependency                 project;
         std::vector< std::string > warnings;
         PomStatus                  status {PomStatus::read};
         std::string                error;  // why it was not read, else empty
