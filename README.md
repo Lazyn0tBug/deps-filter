@@ -66,7 +66,7 @@ deps_filter --include D:\code\shop --filter filter.ini --output D:\reports
 | --- | --- | --- |
 | `-i, --include` | current directory | directory searched recursively for pom files |
 | `-o, --output` | the include directory | directory the report is written to |
-| `-f, --filter` | `filter.ini` | rule file; one rule per line, `#` starts a comment |
+| `-f, --filter` | `filter.ini` | rule file, see [Filter rules](#filter-rules) |
 | `--format` | `xlsx` | report format (only xlsx for now) |
 | `--mode` | `thread_pool` | `sequential`, `thread_pool` (standard library), and with folly `folly_thread_pool`, `folly_future` |
 | `-j, --jobs` | hardware threads | worker threads for the concurrent modes, 1 to 1024 |
@@ -81,6 +81,35 @@ regardless of the system code page.
 The report is `统一技术栈使用情况说明-<project>.xlsx`, `<project>` being the
 last component of the include directory. Directories `target`, `node_modules`,
 `.git`, `.svn`, `.hg`, `.idea`, `.gradle` are not searched.
+
+### Filter rules
+
+A dependency in the report is *confirmed* when a rule in the filter file
+allows it, and *new* otherwise. One rule per line; `#` starts a comment,
+also after a rule, and blank lines are ignored.
+
+```ini
+org.springframework.boot:spring-boot-starter-web   # one artifact
+org.springframework.boot:*                         # a whole group
+org.springframework*:*                             # a group and its subgroups
+org.apache.commons:*
+!org.apache.commons:commons-collections*           # take some back out
+```
+
+- A rule is `groupId:artifactId`. In either part `*` stands for any run of
+  characters, none included; every other character stands for itself.
+- A rule starting with `!` is an exclusion. The last rule that matches a
+  dependency decides it, as in `.gitignore`: confirmed if that rule is not an
+  exclusion, new if it is or if no rule matches.
+- Matching is case-sensitive, as Maven coordinates are.
+- A `<plugin>` without a `<groupId>` has Maven's default
+  `org.apache.maven.plugins`.
+- Every line that is not a valid rule is logged with its line number and the
+  run stops with exit code `1` before any pom is read. That includes the
+  word rules of earlier versions (`spring`, `spring-boot`), which matched
+  any artifactId sharing a word and so allowed far too much; they cannot be
+  converted automatically, since they say nothing about the groupId. A rule
+  that repeats an earlier one is logged as a warning.
 
 Exit codes: `0` report written and every pom read; `1` failure, no report;
 `2` bad command line; `3` report written but incomplete: some pom files could not be read, or some

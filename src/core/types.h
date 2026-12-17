@@ -9,8 +9,8 @@
 namespace deps_filter
 {
 /*
- * One Maven coordinate. Coordinates keep the case written in the pom;
- * matching against filter rules is case-insensitive (see filter_rules.h).
+ * One Maven coordinate, with the case written in the pom; filter rules
+ * match it case-sensitively (see filter_rules.h).
  */
 struct Dependency
 {
@@ -67,7 +67,7 @@ using PomResultList = std::vector< PomResult >;
 /* The two halves of the report. */
 struct FilteredDependencies
 {
-        DependencyList new_deps;        // not covered by any filter rule
-        DependencyList confirmed_deps;  // covered by a filter rule
+        DependencyList new_deps;        // no rule, or an exclusion, decides it
+        DependencyList confirmed_deps;  // a rule that is not an exclusion decides it
 };
 }  // namespace deps_filter

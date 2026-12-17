@@ -88,6 +88,14 @@ deps_filter_cli_test(bad_log_file EXIT 1 REPORT OFF
          -f "${_filter}" --log-file "${_filter}/run.log"
     EXPECT "cannot open log file")
 
+# a rule file in the old word format is rejected line by line
+deps_filter_cli_test(old_filter_format EXIT 1 REPORT OFF LOG
+    ARGS -i "${_data}/项目" -o "${CMAKE_CURRENT_BINARY_DIR}/cli/old_filter_format"
+         -f "${_data}/old-filter.ini"
+    EXPECT "old-filter\\.ini:2: 'spring' is not groupId:artifactId"
+           "old-filter\\.ini:3: 'spring-boot' is not groupId:artifactId"
+           "has 2 invalid rules")
+
 # a clean tree under a non-ASCII path: exit 0, complete report
 deps_filter_cli_test(clean EXIT 0 REPORT ON LOG
     ARGS -i "${_data}/项目" -o "${CMAKE_CURRENT_BINARY_DIR}/cli/clean"
