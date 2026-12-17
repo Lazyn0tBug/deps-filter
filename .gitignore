@@ -45,3 +45,10 @@ _deps
 *.out
 *.app
 
+
+# ---> build trees
+build/
+vcpkg_installed/
+.vs/
+out/
+filter.log*

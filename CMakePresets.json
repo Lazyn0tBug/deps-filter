@@ -1,0 +1,50 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 22, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "vcpkg-base",
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
+    },
+    {
+      "name": "windows-msvc",
+      "displayName": "Windows, Visual Studio 2022",
+      "inherits": "vcpkg-base",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
+      "name": "windows-msvc-folly",
+      "displayName": "Windows, Visual Studio 2022, with folly backends",
+      "inherits": "windows-msvc",
+      "cacheVariables": {
+        "DEPS_FILTER_WITH_FOLLY": "ON",
+        "VCPKG_MANIFEST_FEATURES": "folly"
+      }
+    },
+    {
+      "name": "unix-release",
+      "displayName": "Linux/macOS, Ninja, Release",
+      "inherits": "vcpkg-base",
+      "generator": "Ninja",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" },
+      "condition": { "type": "notEquals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
+      "name": "unix-debug",
+      "displayName": "Linux/macOS, Ninja, Debug",
+      "inherits": "unix-release",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "windows-msvc-release", "configurePreset": "windows-msvc", "configuration": "Release" },
+    { "name": "windows-msvc-debug", "configurePreset": "windows-msvc", "configuration": "Debug" },
+    { "name": "windows-msvc-folly-release", "configurePreset": "windows-msvc-folly", "configuration": "Release" },
+    { "name": "unix-release", "configurePreset": "unix-release" },
+    { "name": "unix-debug", "configurePreset": "unix-debug" }
+  ]
+}

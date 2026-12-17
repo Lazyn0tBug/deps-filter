@@ -1,0 +1,20 @@
+{
+  "name": "deps-filter",
+  "version": "0.2.0",
+  "description": "Collect Maven dependencies from pom files and split them by an allow-list",
+  "dependencies": [
+    "boost-algorithm",
+    "boost-asio",
+    "boost-program-options",
+    "fmt",
+    "pugixml",
+    "spdlog",
+    "xlnt"
+  ],
+  "features": {
+    "folly": {
+      "description": "folly concurrency backends for comparison",
+      "dependencies": [ "folly" ]
+    }
+  }
+}

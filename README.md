@@ -1,2 +1,53 @@
 # deps_filter
 
+Collects the Maven dependencies and plugins declared in every pom file under a
+directory and splits them, by the rules in `filter.ini`, into dependencies the
+unified technology stack already covers ("confirmed") and new ones that need a
+compliance note. The result is an xlsx report.
+
+## Build
+
+Dependencies come from vcpkg (manifest mode, `vcpkg.json`); set `VCPKG_ROOT`.
+
+```sh
+# Windows, Visual Studio 2022
+cmake --preset windows-msvc
+cmake --build --preset windows-msvc-release
+
+# Windows, with the folly comparison backends
+cmake --preset windows-msvc-folly
+cmake --build --preset windows-msvc-folly-release
+
+# Linux / macOS
+cmake --preset unix-release
+cmake --build --preset unix-release
+```
+
+CMake options: `DEPS_FILTER_WITH_FOLLY` (default OFF) adds the
+`folly_thread_pool` and `folly_future` modes; `DEPS_FILTER_WARNINGS_AS_ERRORS`
+(default OFF).
+
+## Usage
+
+```sh
+deps_filter --include D:\code\shop --filter filter.ini --output D:\reports
+```
+
+| option | default | meaning |
+| --- | --- | --- |
+| `-i, --include` | current directory | directory searched recursively for pom files |
+| `-o, --output` | the include directory | directory the report is written to |
+| `-f, --filter` | `filter.ini` | rule file; one rule per line, `#` starts a comment |
+| `--format` | `xlsx` | report format (only xlsx for now) |
+| `--mode` | `boost_thread_pool` | `sequential`, `boost_thread_pool`, and with folly `folly_thread_pool`, `folly_future` |
+| `-j, --jobs` | hardware threads | worker threads for the concurrent modes |
+| `--log-file` | `filter.log` | log file, rotated at 1 MiB, 3 files kept |
+| `--log-level` | `info` | `trace` … `critical`, `off` |
+
+The report is `统一技术栈使用情况说明-<project>.xlsx`, `<project>` being the
+last component of the include directory. Directories `target`, `node_modules`,
+`.git`, `.svn`, `.hg`, `.idea`, `.gradle` are not searched.
+
+Exit codes: `0` report written and every pom read; `1` failure, no report;
+`2` bad command line; `3` report written but incomplete: some pom files could not be read or the
+directory walk stopped early (see the log).
