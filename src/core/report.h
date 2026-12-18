@@ -31,7 +31,7 @@ bool is_supported_format(std::string_view format);
  * and std::runtime_error when the file cannot be written.
  */
 std::filesystem::path write_report(
-    const FilteredDependencies&  filtered, const OriginIndex& origins,
+    const Classification& filtered, const OriginIndex& origins,
     const std::filesystem::path& input_directory,
     const std::filesystem::path& output_directory, std::string_view format);
 }  // namespace deps_filter

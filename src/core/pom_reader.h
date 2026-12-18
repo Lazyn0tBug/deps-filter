@@ -29,28 +29,28 @@ struct PomReadSummary
  * read comes back failed with its error set, and well-formed XML whose root
  * is not <project> comes back as not_a_pom.
  */
-PomResult read_pom_file(const std::filesystem::path& file) noexcept;
+PomFile read_pom_file(const std::filesystem::path& file) noexcept;
 
 /*
  * Read every pom with the chosen backend and up to `jobs` worker threads.
  * One result per file, in the order of `files`, whatever the backend; a file
  * that cannot be read gives a result with its error, never an exception.
  */
-PomResultList read_pom_files(const PathList& files, ConcurrencyMode mode,
-                             std::size_t jobs);
+PomFileList read_pom_files(const PathList& files, ConcurrencyMode mode,
+                           std::size_t jobs);
 
 /* Count clean, warned and failed files. */
-PomReadSummary summarize(const PomResultList& results);
+PomReadSummary summarize(const PomFileList& results);
 
 /* Log every warning and skipped non-pom (warn) and every failed file
  * (error) of `results`, in the order of `results`, each line starting with
  * the file it is about. */
-void log_pom_results(const PomResultList& results);
+void log_pom_results(const PomFileList& results);
 
 /* Every dependency of the files that were read, sorted and without
  * duplicates. */
-DependencyList merge_dependencies(const PomResultList& results);
+CoordinateList merge_dependencies(const PomFileList& results);
 
 /* Every place each dependency of `results` was declared. */
-OriginIndex index_origins(const PomResultList& results);
+OriginIndex index_origins(const PomFileList& results);
 }  // namespace deps_filter

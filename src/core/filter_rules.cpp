@@ -189,14 +189,14 @@ bool glob_match(std::string_view pattern, std::string_view text)
     return p == pattern.size();
 }
 
-bool rule_matches(const FilterRule& rule, const Dependency& dependency)
+bool rule_matches(const FilterRule& rule, const Coordinate& dependency)
 {
     return glob_match(rule.group, dependency.group_id) &&
            glob_match(rule.artifact, dependency.artifact_id);
 }
 
 const FilterRule* deciding_rule(const FilterRules& rules,
-                                const Dependency&  dependency)
+                                const Coordinate&  dependency)
 {
     const auto last =
         std::ranges::find_if(rules.rbegin(), rules.rend(),
@@ -207,23 +207,23 @@ const FilterRule* deciding_rule(const FilterRules& rules,
     return last == rules.rend() ? nullptr : &*last;
 }
 
-FilteredDependencies filter_dependencies(const DependencyList& dependencies,
-                                         const FilterRules&    rules)
+Classification filter_dependencies(const CoordinateList& dependencies,
+                                   const FilterRules&    rules)
 {
-    FilteredDependencies result;
-    for (const Dependency& dep : dependencies)
+    Classification result;
+    for (const Coordinate& dep : dependencies)
     {
         const FilterRule* rule = deciding_rule(rules, dep);
         if (rule == nullptr || rule->exclude)
         {
-            result.new_deps.push_back(dep);
+            result.unknown.push_back(dep);
         } else
         {
-            result.confirmed_deps.push_back({dep, rule->to_string()});
+            result.confirmed.push_back({dep, rule->to_string()});
         }
     }
     spdlog::info("{} new dependencies, {} confirmed by filter rules",
-                 result.new_deps.size(), result.confirmed_deps.size());
+                 result.unknown.size(), result.confirmed.size());
     return result;
 }
 
@@ -242,7 +242,7 @@ std::string describe(const FilterRule& rule)
 }  // namespace
 
 RuleAudit audit_rules(const FilterRules&    rules,
-                      const DependencyList& dependencies)
+                      const CoordinateList& dependencies)
 {
     // the same rules, lower-cased, at the same indexes
     FilterRules folded = rules;
@@ -254,7 +254,7 @@ RuleAudit audit_rules(const FilterRules&    rules,
 
     RuleAudit                  audit;
     std::vector< std::size_t > decided(rules.size(), 0);
-    for (const Dependency& dep : dependencies)
+    for (const Coordinate& dep : dependencies)
     {
         const FilterRule* exact = deciding_rule(rules, dep);
         if (exact != nullptr)

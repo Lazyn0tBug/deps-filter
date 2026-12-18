@@ -46,10 +46,10 @@ TEST_CASE("report_path and is_supported_format")
 
 TEST_CASE("write_report writes both sheets into a new directory")
 {
-    TempDir                    dir;
-    const FilteredDependencies filtered {
-        .new_deps       = {{"com.google.guava", "guava"}, {"io.netty", "netty"}},
-        .confirmed_deps = {
+    TempDir              dir;
+    const Classification filtered {
+        .unknown   = {{"com.google.guava", "guava"}, {"io.netty", "netty"}},
+        .confirmed = {
             {{"org.springframework", "spring-core"}, "org.springframework*:*"}}};
     const OriginIndex origins {
         {{"com.google.guava", "guava"},

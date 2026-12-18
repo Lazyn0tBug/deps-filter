@@ -60,7 +60,7 @@ FilterRules load_filter_rules(const std::filesystem::path& filter_file);
 bool glob_match(std::string_view pattern, std::string_view text);
 
 /* Both parts of the rule match the coordinate. */
-bool rule_matches(const FilterRule& rule, const Dependency& dependency);
+bool rule_matches(const FilterRule& rule, const Coordinate& dependency);
 
 /*
  * The rule that decides a dependency: the last one in the file that
@@ -68,12 +68,12 @@ bool rule_matches(const FilterRule& rule, const Dependency& dependency);
  * is confirmed when that rule exists and is not an exclusion.
  */
 const FilterRule* deciding_rule(const FilterRules& rules,
-                                const Dependency&  dependency);
+                                const Coordinate&  dependency);
 
-/* Split into dependencies no rule confirms (new) and those a rule confirms
- * (confirmed, each with its rule); both keep the input order. */
-FilteredDependencies filter_dependencies(const DependencyList& dependencies,
-                                         const FilterRules&    rules);
+/* Split into coordinates no rule confirms (unknown) and those a rule
+ * confirms (confirmed, each with its rule); both keep the input order. */
+Classification filter_dependencies(const CoordinateList& dependencies,
+                                   const FilterRules&    rules);
 
 /* What audit_rules found, for the summary. */
 struct RuleAudit
@@ -95,5 +95,5 @@ struct RuleAudit
  *   in the rule file.
  */
 RuleAudit audit_rules(const FilterRules&    rules,
-                      const DependencyList& dependencies);
+                      const CoordinateList& dependencies);
 }  // namespace deps_filter

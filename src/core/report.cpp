@@ -28,7 +28,7 @@ void write_header(xlnt::worksheet                        sheet,
 }
 
 void write_coordinate(xlnt::worksheet sheet, xlnt::row_t row,
-                      const Dependency& dependency)
+                      const Coordinate& dependency)
 {
     sheet.cell(xlnt::cell_reference(1, row)).value(dependency.group_id);
     sheet.cell(xlnt::cell_reference(2, row)).value(dependency.artifact_id);
@@ -37,7 +37,7 @@ void write_coordinate(xlnt::worksheet sheet, xlnt::row_t row,
 /* "dependencies, profile:dev/plugins": every place the dependency was
  * declared. */
 std::string origins_text(const OriginIndex& origins,
-                         const Dependency&  dependency)
+                         const Coordinate&  dependency)
 {
     std::string text;
     const auto  found = origins.find(dependency);
@@ -59,7 +59,7 @@ std::string origins_text(const OriginIndex& origins,
 /* The 来源 cell; left out when nothing is known. */
 void write_origins(xlnt::worksheet sheet, xlnt::column_t::index_t column,
                    xlnt::row_t row, const OriginIndex& origins,
-                   const Dependency& dependency)
+                   const Coordinate& dependency)
 {
     const std::string text = origins_text(origins, dependency);
     if (!text.empty())
@@ -73,7 +73,7 @@ void write_origins(xlnt::worksheet sheet, xlnt::column_t::index_t column,
  * dependencies, the rule that confirmed each, and where they were declared.
  * The source column comes last so the columns filled in by hand stay next
  * to the coordinate. */
-void write_xlsx(const FilteredDependencies&  filtered,
+void write_xlsx(const Classification&        filtered,
                 const OriginIndex&           origins,
                 const std::filesystem::path& dest_file)
 {
@@ -84,7 +84,7 @@ void write_xlsx(const FilteredDependencies&  filtered,
     write_header(new_sheet, {"group_id", "artifact_id", "符合性说明",
                              "检查结果", "来源"});
     xlnt::row_t row = 2;
-    for (const Dependency& dependency : filtered.new_deps)
+    for (const Coordinate& dependency : filtered.unknown)
     {
         write_coordinate(new_sheet, row, dependency);
         write_origins(new_sheet, 5, row, origins, dependency);
@@ -96,12 +96,12 @@ void write_xlsx(const FilteredDependencies&  filtered,
     write_header(confirmed_sheet,
                  {"group_id", "artifact_id", "匹配规则", "来源"});
     row = 2;
-    for (const ConfirmedDependency& confirmed : filtered.confirmed_deps)
+    for (const ConfirmedCoordinate& confirmed : filtered.confirmed)
     {
-        write_coordinate(confirmed_sheet, row, confirmed.dependency);
+        write_coordinate(confirmed_sheet, row, confirmed.coordinate);
         confirmed_sheet.cell(xlnt::cell_reference(3, row))
             .value(confirmed.rule);
-        write_origins(confirmed_sheet, 4, row, origins, confirmed.dependency);
+        write_origins(confirmed_sheet, 4, row, origins, confirmed.coordinate);
         ++row;
     }
 
@@ -174,7 +174,7 @@ bool is_supported_format(std::string_view format)
 }
 
 std::filesystem::path write_report(
-    const FilteredDependencies&  filtered, const OriginIndex& origins,
+    const Classification& filtered, const OriginIndex& origins,
     const std::filesystem::path& input_directory,
     const std::filesystem::path& output_directory, std::string_view format)
 {
@@ -196,7 +196,7 @@ std::filesystem::path write_report(
     const auto dest_file =
         report_path(output_directory, input_directory, format);
     spdlog::info("exporting {} new and {} confirmed dependencies to {}",
-                 filtered.new_deps.size(), filtered.confirmed_deps.size(),
+                 filtered.unknown.size(), filtered.confirmed.size(),
                  to_utf8(dest_file));
     write_xlsx(filtered, origins, dest_file);
     spdlog::info("report written: {}", to_utf8(dest_file));

@@ -13,12 +13,12 @@ using deps_filter::test::write_file;
 namespace
 {
 /* The coordinates of a result's entries, in order. */
-DependencyList coordinates(const PomResult& result)
+CoordinateList coordinates(const PomFile& result)
 {
-    DependencyList list;
-    for (const auto& entry : result.entries)
+    CoordinateList list;
+    for (const auto& entry : result.declarations)
     {
-        list.push_back(entry.dependency);
+        list.push_back(entry.coordinate);
     }
     return list;
 }
@@ -48,12 +48,12 @@ TEST_CASE("read_pom_file reads all four sections")
   </build>
 </project>)");
 
-    const PomResult result = read_pom_file(dir / "pom.xml");
+    const PomFile result = read_pom_file(dir / "pom.xml");
     CHECK(result.status == PomStatus::read);
     CHECK(result.clean());
     CHECK(result.error.empty());
-    CHECK(result.entries ==
-          PomEntryList {
+    CHECK(result.declarations ==
+          DeclarationList {
               {{"org.slf4j", "slf4j-api"},  // trimmed
                {"", PomSection::dependencies}},
               {{"com.google.guava", "guava"},
@@ -92,10 +92,10 @@ TEST_CASE("read_pom_file reads every profile, active or not")
     </profile>
   </profiles>
 </project>)");
-    const PomResult result = read_pom_file(dir / "pom.xml");
+    const PomFile result = read_pom_file(dir / "pom.xml");
     CHECK(result.clean());
-    CHECK(result.entries ==
-          PomEntryList {
+    CHECK(result.declarations ==
+          DeclarationList {
               {{"g", "main"}, {"", PomSection::dependencies}},
               {{"g", "dev-only"}, {"dev", PomSection::dependencies}},
               {{"org.apache.maven.plugins", "maven-jar-plugin"},
@@ -134,23 +134,24 @@ TEST_CASE("read_pom_file keeps a missing groupId, skips a missing "
                "<dependency><artifactId>lonely</artifactId></dependency>"
                "<dependency><groupId>g</groupId></dependency>"
                "</dependencies></project>");
-    const PomResult result = read_pom_file(dir / "pom.xml");
+    const PomFile result = read_pom_file(dir / "pom.xml");
     CHECK(result.status == PomStatus::read);
     CHECK_FALSE(result.clean());
-    CHECK(coordinates(result) == DependencyList {{"", "lonely"}});
-    REQUIRE(result.warnings.size() == 2);
-    CHECK(result.warnings[0].find("lonely") != std::string::npos);
-    CHECK(result.warnings[1].find("without artifactId") != std::string::npos);
+    CHECK(coordinates(result) == CoordinateList {{"", "lonely"}});
+    REQUIRE(result.diagnostics.size() == 2);
+    CHECK(result.diagnostics[0].find("lonely") != std::string::npos);
+    CHECK(result.diagnostics[1].find("without artifactId") !=
+          std::string::npos);
 }
 
 TEST_CASE("read_pom_file: a non-pom XML is skipped, not failed")
 {
     TempDir dir;
     write_file(dir / "checkstyle-pom-rules.xml", "<settings><a/></settings>");
-    const PomResult result = read_pom_file(dir / "checkstyle-pom-rules.xml");
+    const PomFile result = read_pom_file(dir / "checkstyle-pom-rules.xml");
     CHECK(result.status == PomStatus::not_a_pom);
     CHECK_FALSE(result.failed());
-    CHECK(result.entries.empty());
+    CHECK(result.declarations.empty());
     CHECK(result.error.find("<settings>") != std::string::npos);
 }
 
@@ -158,12 +159,12 @@ TEST_CASE("read_pom_file: broken XML and a missing file fail, never throw")
 {
     TempDir dir;
     write_file(dir / "pom.xml", "<project><dependencies><dependency>");
-    const PomResult broken = read_pom_file(dir / "pom.xml");
+    const PomFile broken = read_pom_file(dir / "pom.xml");
     CHECK(broken.failed());
-    CHECK(broken.entries.empty());
+    CHECK(broken.declarations.empty());
     CHECK(broken.error.find("XML parse error") != std::string::npos);
 
-    const PomResult missing = read_pom_file(dir / "nope" / "pom.xml");
+    const PomFile missing = read_pom_file(dir / "nope" / "pom.xml");
     CHECK(missing.failed());
     CHECK_FALSE(missing.error.empty());
 }
@@ -172,9 +173,9 @@ TEST_CASE("read_pom_file reads a pom under a non-ASCII path")
 {
     TempDir dir;
     write_file(dir / "项目/模块/pom.xml", pom_with({"g:a"}));
-    const PomResult result = read_pom_file(dir / "项目/模块/pom.xml");
+    const PomFile result = read_pom_file(dir / "项目/模块/pom.xml");
     CHECK(result.status == PomStatus::read);
-    CHECK(coordinates(result) == DependencyList {{"g", "a"}});
+    CHECK(coordinates(result) == CoordinateList {{"g", "a"}});
 }
 
 TEST_CASE("read_pom_files gives one result per file, in order, in every "
@@ -192,7 +193,7 @@ TEST_CASE("read_pom_files gives one result per file, in order, in every "
     for (const auto name : concurrency_mode_names())
     {
         CAPTURE(name);
-        const PomResultList results =
+        const PomFileList results =
             read_pom_files(files, *parse_concurrency_mode(name), 4);
         REQUIRE(results.size() == files.size());
         for (std::size_t i = 0; i < files.size(); ++i)
@@ -204,7 +205,7 @@ TEST_CASE("read_pom_files gives one result per file, in order, in every "
             } else
             {
                 CHECK(coordinates(results[i]) ==
-                      DependencyList {{"g", "a" + std::to_string(i)}});
+                      CoordinateList {{"g", "a" + std::to_string(i)}});
             }
         }
     }
@@ -212,9 +213,9 @@ TEST_CASE("read_pom_files gives one result per file, in order, in every "
 
 TEST_CASE("summarize counts clean, warned, skipped and failed files")
 {
-    PomResultList results(5);
-    results[1].warnings = {"w1", "w2"};
-    results[2].warnings = {"w3"};
+    PomFileList results(5);
+    results[1].diagnostics = {"w1", "w2"};
+    results[2].diagnostics = {"w3"};
     results[3].status   = PomStatus::not_a_pom;
     results[4].status   = PomStatus::failed;
     const PomReadSummary expected {.files         = 5,
@@ -229,14 +230,14 @@ TEST_CASE("summarize counts clean, warned, skipped and failed files")
 
 TEST_CASE("merge_dependencies sorts and removes duplicates")
 {
-    PomResultList results(3);
+    PomFileList results(3);
     const Origin deps {"", PomSection::dependencies};
-    results[0].entries = {{{"b", "x"}, deps}, {{"a", "y"}, deps}};
-    results[1].entries = {{{"a", "y"}, deps}, {{"a", "x"}, deps}};
+    results[0].declarations = {{{"b", "x"}, deps}, {{"a", "y"}, deps}};
+    results[1].declarations = {{{"a", "y"}, deps}, {{"a", "x"}, deps}};
     // a failed file has no entries; nothing of it is merged
     results[2].status = PomStatus::failed;
     CHECK(merge_dependencies(results) ==
-          DependencyList {{"a", "x"}, {"a", "y"}, {"b", "x"}});
+          CoordinateList {{"a", "x"}, {"a", "y"}, {"b", "x"}});
 }
 
 TEST_CASE("index_origins gathers every place a dependency was declared")
@@ -244,10 +245,10 @@ TEST_CASE("index_origins gathers every place a dependency was declared")
     const Origin  deps {"", PomSection::dependencies};
     const Origin  managed {"", PomSection::dependency_management};
     const Origin  dev {"dev", PomSection::dependencies};
-    PomResultList results(2);
-    results[0].entries = {{{"a", "x"}, dev}, {{"a", "x"}, deps}};
-    results[1].entries = {{{"a", "x"}, managed}, {{"a", "x"}, deps},
-                          {{"b", "y"}, managed}};
+    PomFileList results(2);
+    results[0].declarations = {{{"a", "x"}, dev}, {{"a", "x"}, deps}};
+    results[1].declarations = {{{"a", "x"}, managed}, {{"a", "x"}, deps},
+                               {{"b", "y"}, managed}};
     const OriginIndex index = index_origins(results);
     REQUIRE(index.size() == 2);
     // sorted, duplicates removed, outside profiles first

@@ -107,8 +107,8 @@ bool start_logging(const Options& options)
 /* How many failed files the end-of-run list names before it stops. */
 constexpr std::size_t max_listed_failures = 20;
 
-void log_missing_input(const PomResultList& results,
-                       const PomDiscovery&  discovery)
+void log_missing_input(const PomFileList&  results,
+                       const PomDiscovery& discovery)
 {
     std::size_t listed = 0;
     std::size_t failed = 0;
@@ -160,7 +160,7 @@ int run(const Options& options)
         spdlog::warn("no pom files found under {}", to_utf8(options.include));
     }
 
-    PomResultList results =
+    PomFileList results =
         read_pom_files(discovery.files, options.mode, options.jobs);
     // parents and ${...} need every pom, so this comes after the parallel
     // read, on this thread
@@ -171,11 +171,11 @@ int run(const Options& options)
     log_pom_results(results);
     const PomReadSummary read = summarize(results);
 
-    DependencyList       dependencies = merge_dependencies(results);
-    const DependencyList modules =
+    CoordinateList       dependencies = merge_dependencies(results);
+    const CoordinateList modules =
         drop_project_modules(dependencies, results);
     const OriginIndex    origins      = index_origins(results);
-    const FilteredDependencies filtered =
+    const Classification filtered =
         filter_dependencies(dependencies, rules);
     const RuleAudit audit     = audit_rules(rules, dependencies);
     const long long filter_ms = clock.lap();
@@ -197,8 +197,8 @@ int run(const Options& options)
                  resolved.expanded_entries, resolved.unexpanded_entries);
     spdlog::info("summary: {} unique dependencies: {} new, {} confirmed; "
                  "{} modules of this project left out",
-                 dependencies.size(), filtered.new_deps.size(),
-                 filtered.confirmed_deps.size(), modules.size());
+                 dependencies.size(), filtered.unknown.size(),
+                 filtered.confirmed.size(), modules.size());
     spdlog::info("summary: {} filter rules: {} decided no dependency, {} "
                  "dependencies would be decided the other way if case were "
                  "ignored",

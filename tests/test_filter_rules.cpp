@@ -29,7 +29,7 @@ FilterRules rules(std::initializer_list< std::string_view > texts)
     return result;
 }
 
-bool confirmed(const FilterRules& rules, const Dependency& dep)
+bool confirmed(const FilterRules& rules, const Coordinate& dep)
 {
     const FilterRule* r = deciding_rule(rules, dep);
     return r != nullptr && !r->exclude;
@@ -201,34 +201,34 @@ TEST_CASE("the last matching rule decides, exclusions included")
 
 TEST_CASE("filter_dependencies splits and keeps the input order")
 {
-    const DependencyList deps {
+    const CoordinateList deps {
         {"org.springframework", "spring-core"},
         {"com.google.guava", "guava"},
         {"org.springframework.boot", "spring-boot"},
         {"io.netty", "netty-all"},
         {"org.springframework", "spring-jcl"},
     };
-    const FilteredDependencies result = filter_dependencies(
+    const Classification result = filter_dependencies(
         deps, rules({"org.springframework*:*", "io.netty:*",
                      "!org.springframework:spring-jcl"}));
-    CHECK(result.new_deps ==
-          DependencyList {{"com.google.guava", "guava"},
+    CHECK(result.unknown ==
+          CoordinateList {{"com.google.guava", "guava"},
                           {"org.springframework", "spring-jcl"}});
-    CHECK(result.confirmed_deps ==
+    CHECK(result.confirmed ==
           ConfirmedList {
               {{"org.springframework", "spring-core"}, "org.springframework*:*"},
               {{"org.springframework.boot", "spring-boot"},
                "org.springframework*:*"},
               {{"io.netty", "netty-all"}, "io.netty:*"}});
 
-    const FilteredDependencies none = filter_dependencies(deps, {});
-    CHECK(none.new_deps == deps);
-    CHECK(none.confirmed_deps.empty());
+    const Classification none = filter_dependencies(deps, {});
+    CHECK(none.unknown == deps);
+    CHECK(none.confirmed.empty());
 }
 
 TEST_CASE("audit_rules counts rules that decided nothing")
 {
-    const DependencyList deps {
+    const CoordinateList deps {
         {"org.springframework", "spring-core"},
         {"io.netty", "netty-all"},
     };
@@ -242,7 +242,7 @@ TEST_CASE("audit_rules counts rules that decided nothing")
 
 TEST_CASE("audit_rules finds dependencies only case decides")
 {
-    const DependencyList deps {
+    const CoordinateList deps {
         {"org.springframework", "spring-core"},  // rule has a capital S
         {"io.netty", "netty-all"},               // exclusion has a capital N
         {"com.google.guava", "guava"},           // right case: no warning

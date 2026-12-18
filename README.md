@@ -186,7 +186,7 @@ warning.
 
 | path | content |
 | --- | --- |
-| `src/core/types.*` | `Dependency`, `Origin`, `PomModel`, `PomResult`, `FilteredDependencies` |
+| `src/core/types.*` | `Coordinate`, `Declaration`, `Origin`, `PomModel`, `PomFile`, `Classification` |
 | `src/core/text.*` | ASCII case mapping, trimming, UTF-8 path conversion |
 | `src/core/logging.*` | async console + rotating file logger (spdlog default logger) |
 | `src/core/concurrency.*` | `--mode` names and the backends (`run_indexed`) |

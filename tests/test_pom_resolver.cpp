@@ -26,7 +26,7 @@ PropertyLookup lookup_of(const PropertyMap& map)
 /* Read `files` (relative to dir) in file order and resolve them. */
 struct Tree
 {
-        PomResultList  results;
+        PomFileList    results;
         ResolveSummary summary;
 };
 
@@ -44,19 +44,19 @@ Tree resolve_tree(const TempDir&                       dir,
     return tree;
 }
 
-DependencyList coordinates(const PomResult& result)
+CoordinateList coordinates(const PomFile& result)
 {
-    DependencyList list;
-    for (const auto& entry : result.entries)
+    CoordinateList list;
+    for (const auto& entry : result.declarations)
     {
-        list.push_back(entry.dependency);
+        list.push_back(entry.coordinate);
     }
     return list;
 }
 
-bool has_warning(const PomResult& result, std::string_view text)
+bool has_warning(const PomFile& result, std::string_view text)
 {
-    return std::ranges::any_of(result.warnings,
+    return std::ranges::any_of(result.diagnostics,
                                [text](const std::string& warning)
                                {
                                    return warning.find(text) !=
@@ -139,13 +139,12 @@ TEST_CASE("read_pom_file reads the own coordinate, parent and properties")
     <profile><id>ci</id></profile>
   </profiles>
 </project>)");
-    const PomResult result = read_pom_file(dir / "pom.xml");
+    const PomFile result = read_pom_file(dir / "pom.xml");
     REQUIRE(result.status == PomStatus::read);
     const PomModel& model = result.model;
-    CHECK(model.own == PomCoordinate {"", "app", ""});
+    CHECK(model.own == DeclaredGav {"", "app", ""});
     REQUIRE(model.parent);
-    CHECK(model.parent->coordinate ==
-          PomCoordinate {"com.acme", "parent", "1.0"});
+    CHECK(model.parent->gav == DeclaredGav {"com.acme", "parent", "1.0"});
     CHECK(model.parent->relative_path == "../build/pom.xml");
     // a name given twice keeps the later value
     CHECK(model.properties == PropertyMap {
@@ -159,7 +158,7 @@ TEST_CASE("read_pom_file reads the own coordinate, parent and properties")
 
     write_file(dir / "x/pom.xml", "<project><parent><artifactId>p</artifactId>"
                                   "<relativePath/></parent></project>");
-    const PomResult empty_path = read_pom_file(dir / "x/pom.xml");
+    const PomFile empty_path = read_pom_file(dir / "x/pom.xml");
     REQUIRE(empty_path.model.parent);
     CHECK(empty_path.model.parent->relative_path == "");
 
@@ -191,19 +190,19 @@ TEST_CASE("resolve_poms inherits properties and coordinates from the "
                        dependency("${parent.groupId}", "x")));
     const Tree tree = resolve_tree(dir, {"app/pom.xml", "pom.xml"});
 
-    CHECK(tree.results[0].warnings.empty());
-    CHECK(coordinates(tree.results[0]) == DependencyList {
+    CHECK(tree.results[0].diagnostics.empty());
+    CHECK(coordinates(tree.results[0]) == CoordinateList {
                                               { "org.lib", "lib-api"},
                                               {"com.acme",    "util"},
                                               {"com.acme", "app-2.0"},
                                               {"com.acme",       "x"}
     });
-    CHECK(coordinates(tree.results[1]) == DependencyList {
+    CHECK(coordinates(tree.results[1]) == CoordinateList {
                                               {"org.lib", "lib-core"}
     });
     // the module's own groupId is inherited
-    CHECK(tree.results[0].project == Dependency {"com.acme", "app"});
-    CHECK(tree.results[1].project == Dependency {"com.acme", "root"});
+    CHECK(tree.results[0].own_coordinate == Coordinate {"com.acme", "app"});
+    CHECK(tree.results[1].own_coordinate == Coordinate {"com.acme", "root"});
     CHECK(tree.summary == ResolveSummary {.local_parents      = 1,
                                           .external_parents   = 0,
                                           .expanded_entries   = 5,
@@ -238,7 +237,7 @@ TEST_CASE("resolve_poms follows relativePath to a file or a directory, and "
     {
         CAPTURE(i);
         CHECK(tree.results[i].clean());
-        CHECK(coordinates(tree.results[i]) == DependencyList {
+        CHECK(coordinates(tree.results[i]) == CoordinateList {
                                                   {"g", "from-parent"}
         });
     }
@@ -270,14 +269,14 @@ TEST_CASE("resolve_poms: a relativePath to another pom warns and falls back "
     const Tree tree = resolve_tree(
         dir, {"a/pom.xml", "b/pom.xml", "parent/pom.xml", "pom.xml"});
 
-    REQUIRE(tree.results[0].warnings.size() == 1);
+    REQUIRE(tree.results[0].diagnostics.size() == 1);
     CHECK(has_warning(tree.results[0], "relativePath leads to"));
     CHECK(has_warning(tree.results[0], "which is g:aggregator"));
-    CHECK(coordinates(tree.results[0]) == DependencyList {
+    CHECK(coordinates(tree.results[0]) == CoordinateList {
                                               {"g", "right"}
     });
     CHECK(tree.results[1].clean());
-    CHECK(coordinates(tree.results[1]) == DependencyList {
+    CHECK(coordinates(tree.results[1]) == CoordinateList {
                                               {"g", "right"}
     });
 }
@@ -300,17 +299,17 @@ TEST_CASE("resolve_poms: an outside parent leaves its properties unknown")
             dependency("${project.groupId}", "${web.artifact}")));
     const Tree tree = resolve_tree(dir, {"pom.xml", "web/pom.xml"});
 
-    CHECK(coordinates(tree.results[0]) == DependencyList {
+    CHECK(coordinates(tree.results[0]) == CoordinateList {
                                               {    "org.slf4j", "slf4j-api"},
                                               {"${boot.group}",         "x"}
     });
-    REQUIRE(tree.results[0].warnings.size() == 1);
+    REQUIRE(tree.results[0].diagnostics.size() == 1);
     CHECK(has_warning(tree.results[0], "${boot.group}:x in dependencies: "
                                        "property boot.group is not defined "
                                        "(an outside parent may define it); "
                                        "left as written"));
     // the module inherits the outside parent through the root
-    CHECK(coordinates(tree.results[1]) == DependencyList {
+    CHECK(coordinates(tree.results[1]) == CoordinateList {
                                               {"shop", "${web.artifact}"}
     });
     CHECK(has_warning(tree.results[1], "an outside parent may define it"));
@@ -345,13 +344,13 @@ TEST_CASE("resolve_poms: profile properties apply to that profile only")
   </profiles>
 </project>)");
     const Tree tree = resolve_tree(dir, {"pom.xml"});
-    CHECK(coordinates(tree.results[0]) == DependencyList {
+    CHECK(coordinates(tree.results[0]) == CoordinateList {
                                               {"g",    "main-lib"},
                                               {"g", "${only.dev}"},
                                               {"g",     "dev-lib"},
                                               {"g",    "main-lib"}
     });
-    REQUIRE(tree.results[0].warnings.size() == 1);
+    REQUIRE(tree.results[0].diagnostics.size() == 1);
     CHECK(has_warning(tree.results[0], "property only.dev is not defined; "
                                        "left as written"));
 }
@@ -377,7 +376,7 @@ TEST_CASE("resolve_poms: several poms with the parent's coordinate")
     const Tree tree =
         resolve_tree(dir, {"m/pom.xml", "new/pom.xml", "old/pom.xml"});
     // the one with the parent's version, whatever the file order
-    CHECK(coordinates(tree.results[0]) == DependencyList {
+    CHECK(coordinates(tree.results[0]) == CoordinateList {
                                               {"g", "two"}
     });
     CHECK(has_warning(tree.results[0], "parent g:p:2 matches 2 poms"));
@@ -398,7 +397,7 @@ TEST_CASE("resolve_poms: parents that lead back in a loop are cut")
                    dependency("g", "${x}-${y}")));
     const Tree tree = resolve_tree(dir, {"a/pom.xml", "b/pom.xml"});
     // b's parent a is cut; a still inherits from b
-    CHECK(coordinates(tree.results[0]) == DependencyList {
+    CHECK(coordinates(tree.results[0]) == CoordinateList {
                                               {"g", "a-b"}
     });
     CHECK(has_warning(tree.results[1], "leads back to this pom"));
@@ -415,14 +414,14 @@ TEST_CASE("resolve_poms: properties that refer to each other are warned "
                    "<p>${q}</p><q>${p}</q>", dependency("g", "${p}")));
     write_file(dir / "b/pom.xml", "<project><dependencies>");
     const Tree tree = resolve_tree(dir, {"a/pom.xml", "b/pom.xml"});
-    CHECK(coordinates(tree.results[0]) == DependencyList {
+    CHECK(coordinates(tree.results[0]) == CoordinateList {
                                               {"g", "${p}"}
     });
     CHECK(has_warning(tree.results[0],
                       "properties refer to each other (p -> q -> p)"));
     CHECK(tree.results[1].failed());
-    CHECK(tree.results[1].warnings.empty());
-    CHECK(tree.results[1].project == Dependency {});
+    CHECK(tree.results[1].diagnostics.empty());
+    CHECK(tree.results[1].own_coordinate == Coordinate {});
 }
 
 TEST_CASE("drop_project_modules takes out the project's own poms")
@@ -449,22 +448,22 @@ TEST_CASE("drop_project_modules takes out the project's own poms")
     const Tree tree = resolve_tree(
         dir, {"broken/pom.xml", "core/pom.xml", "pom.xml", "web/pom.xml"});
 
-    DependencyList       dependencies = merge_dependencies(tree.results);
-    const DependencyList dropped =
+    CoordinateList       dependencies = merge_dependencies(tree.results);
+    const CoordinateList dropped =
         drop_project_modules(dependencies, tree.results);
-    CHECK(dropped == DependencyList {
+    CHECK(dropped == CoordinateList {
                          {"shop", "shop-core"}
     });
-    CHECK(dependencies == DependencyList {
+    CHECK(dependencies == CoordinateList {
                               {"org.slf4j", "slf4j-api"},
                               {    "other", "shop-core"}
     });
 
-    DependencyList none {
+    CoordinateList none {
         {"a", "b"}
     };
     CHECK(drop_project_modules(none, {}).empty());
-    CHECK(none == DependencyList {
+    CHECK(none == CoordinateList {
                       {"a", "b"}
     });
 }

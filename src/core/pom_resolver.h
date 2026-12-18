@@ -63,22 +63,22 @@ struct ResolveSummary
  *   profile, then the inherited properties. env.* and settings.xml are
  *   not read. A reference that cannot be expanded stays as written: no
  *   rule can match it, so the dependency stays new.
- * - result.project is set to each pom's own groupId:artifactId.
+ * - result.own_coordinate is set to each pom's own groupId:artifactId.
  *
- * Problems go into the warnings of the pom they are about; parents outside
+ * Problems go into the diagnostics of the pom they are about; parents outside
  * the tree are logged at info. Only results with status read take part.
  * Runs on the calling thread, so the outcome and the log never depend on
  * how the poms were read.
  */
-ResolveSummary resolve_poms(PomResultList& results);
+ResolveSummary resolve_poms(PomFileList& results);
 
 /*
  * Take out of `dependencies` those that are poms of this project
- * themselves (result.project of a pom that was read, as set by
+ * themselves (result.own_coordinate of a pom that was read, as set by
  * resolve_poms): a module that uses another module, or the project's own
  * BOM. They are not third-party code, so there is nothing to confirm.
  * Each is logged at info with its pom. Returns them, sorted.
  */
-DependencyList drop_project_modules(DependencyList&      dependencies,
-                                    const PomResultList& results);
+CoordinateList drop_project_modules(CoordinateList&    dependencies,
+                                    const PomFileList& results);
 }  // namespace deps_filter

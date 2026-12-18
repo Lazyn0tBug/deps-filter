@@ -90,26 +90,26 @@ fs::path normal_path(const fs::path& path)
 /* groupId, artifactId and version of a pom with what it inherits from the
  * <parent> element: a pom without its own groupId or version takes the
  * parent's. Still as written, ${...} not expanded. */
-PomCoordinate inherited_coordinate(const PomModel& model)
+DeclaredGav inherited_gav(const PomModel& model)
 {
-    PomCoordinate coordinate = model.own;
+    DeclaredGav gav = model.own;
     if (model.parent)
     {
-        if (coordinate.group_id.empty())
+        if (gav.group_id.empty())
         {
-            coordinate.group_id = model.parent->coordinate.group_id;
+            gav.group_id = model.parent->gav.group_id;
         }
-        if (coordinate.version.empty())
+        if (gav.version.empty())
         {
-            coordinate.version = model.parent->coordinate.version;
+            gav.version = model.parent->gav.version;
         }
     }
-    return coordinate;
+    return gav;
 }
 
-std::string key_of(const PomCoordinate& coordinate)
+std::string key_of(const DeclaredGav& gav)
 {
-    return coordinate.group_id + ':' + coordinate.artifact_id;
+    return gav.group_id + ':' + gav.artifact_id;
 }
 
 /* project.*, pom.*, project.parent.* and parent.* of one pom; only the
@@ -117,29 +117,29 @@ std::string key_of(const PomCoordinate& coordinate)
 PropertyMap builtin_properties(const PomModel& model)
 {
     PropertyMap builtins;
-    const auto  own = inherited_coordinate(model);
+    const auto  own = inherited_gav(model);
     const auto  add =
-        [&builtins](const std::string& prefix, const PomCoordinate& coordinate)
+        [&builtins](const std::string& prefix, const DeclaredGav& gav)
     {
-        if (!coordinate.group_id.empty())
+        if (!gav.group_id.empty())
         {
-            builtins[prefix + "groupId"] = coordinate.group_id;
+            builtins[prefix + "groupId"] = gav.group_id;
         }
-        if (!coordinate.artifact_id.empty())
+        if (!gav.artifact_id.empty())
         {
-            builtins[prefix + "artifactId"] = coordinate.artifact_id;
+            builtins[prefix + "artifactId"] = gav.artifact_id;
         }
-        if (!coordinate.version.empty())
+        if (!gav.version.empty())
         {
-            builtins[prefix + "version"] = coordinate.version;
+            builtins[prefix + "version"] = gav.version;
         }
     };
     add("project.", own);
     add("pom.", own);  // Maven 2 names, still accepted
     if (model.parent)
     {
-        add("project.parent.", model.parent->coordinate);
-        add("parent.", model.parent->coordinate);
+        add("project.parent.", model.parent->gav);
+        add("parent.", model.parent->gav);
     }
     return builtins;
 }
@@ -154,7 +154,7 @@ const std::string* find_in(const PropertyMap& map, std::string_view name)
 class Resolver
 {
     public:
-        explicit Resolver(PomResultList& results) : results_ {results}
+        explicit Resolver(PomFileList& results) : results_ {results}
         {
             for (std::size_t i = 0; i < results_.size(); ++i)
             {
@@ -163,8 +163,7 @@ class Resolver
                     continue;
                 }
                 by_path_.emplace(normal_path(results_[i].file), i);
-                by_key_[key_of(inherited_coordinate(results_[i].model))]
-                    .push_back(i);
+                by_key_[key_of(inherited_gav(results_[i].model))].push_back(i);
             }
             parent_.resize(results_.size());
             external_.resize(results_.size(), false);
@@ -193,7 +192,7 @@ class Resolver
         }
 
     private:
-        PomResultList&                                      results_;
+        PomFileList&                                        results_;
         std::map< fs::path, std::size_t >                   by_path_;
         std::map< std::string, std::vector< std::size_t > > by_key_;
         std::vector< std::optional< std::size_t > >         parent_;
@@ -204,7 +203,7 @@ class Resolver
 
         void warn(std::size_t i, std::string message)
         {
-            results_[i].warnings.push_back(std::move(message));
+            results_[i].diagnostics.push_back(std::move(message));
         }
 
         std::string file(std::size_t i) const
@@ -241,13 +240,13 @@ class Resolver
         void find_parent(std::size_t i)
         {
             const ParentReference& reference = *results_[i].model.parent;
-            const PomCoordinate&   wanted    = reference.coordinate;
+            const DeclaredGav&     wanted    = reference.gav;
             const std::string      key       = key_of(wanted);
 
             if (const auto at_path = at_relative_path(i))
             {
-                const PomCoordinate found =
-                    inherited_coordinate(results_[*at_path].model);
+                const DeclaredGav found =
+                    inherited_gav(results_[*at_path].model);
                 if (*at_path != i && key_of(found) == key)
                 {
                     take_parent(i, *at_path);
@@ -300,8 +299,8 @@ class Resolver
                     candidates,
                     [&](std::size_t j)
                     {
-                        return inherited_coordinate(results_[j].model)
-                                   .version == wanted.version;
+                        return inherited_gav(results_[j].model).version ==
+                               wanted.version;
                     });
                 std::string all;
                 for (const std::size_t j : candidates)
@@ -320,9 +319,9 @@ class Resolver
         {
             parent_[i] = j;
             ++summary_.local_parents;
-            const PomCoordinate& wanted = results_[i].model.parent->coordinate;
-            const std::string    version =
-                inherited_coordinate(results_[j].model).version;
+            const DeclaredGav& wanted = results_[i].model.parent->gav;
+            const std::string  version =
+                inherited_gav(results_[j].model).version;
             if (!wanted.version.empty() && !version.empty() &&
                 !has_reference(wanted.version) && !has_reference(version) &&
                 wanted.version != version)
@@ -370,13 +369,11 @@ class Resolver
                         loop += file(*it) + " -> ";
                     }
                     loop += file(j);
-                    warn(
-                        last,
-                        fmt::format(
-                            "parent {} leads back to this pom "
-                            "({}); the parent is ignored",
-                            results_[last].model.parent->coordinate.to_string(),
-                            loop));
+                    warn(last, fmt::format(
+                                   "parent {} leads back to this pom "
+                                   "({}); the parent is ignored",
+                                   results_[last].model.parent->gav.to_string(),
+                                   loop));
                     parent_[last] = std::nullopt;
                     --summary_.local_parents;
                 }
@@ -417,7 +414,7 @@ class Resolver
 
         void expand_pom(std::size_t i)
         {
-            PomResult&         result     = results_[i];
+            PomFile&           result     = results_[i];
             const PropertyMap  builtins   = builtin_properties(result.model);
             const PropertyMap& properties = effective_properties(i);
             const std::string  hint =
@@ -445,14 +442,14 @@ class Resolver
             };
             const PropertyLookup project_lookup = lookup_in(nullptr);
 
-            const PomCoordinate own = inherited_coordinate(result.model);
-            result.project          = {
+            const DeclaredGav own = inherited_gav(result.model);
+            result.own_coordinate = {
                 expand_properties(own.group_id, project_lookup).text,
                 expand_properties(own.artifact_id, project_lookup).text};
 
-            for (PomEntry& entry : result.entries)
+            for (Declaration& entry : result.declarations)
             {
-                Dependency& dep = entry.dependency;
+                Coordinate& dep = entry.coordinate;
                 if (!has_reference(dep.group_id) &&
                     !has_reference(dep.artifact_id))
                 {
@@ -520,28 +517,28 @@ Expansion expand_properties(std::string_view text, const PropertyLookup& lookup)
     return out;
 }
 
-ResolveSummary resolve_poms(PomResultList& results)
+ResolveSummary resolve_poms(PomFileList& results)
 {
     return Resolver(results).run();
 }
 
-DependencyList drop_project_modules(DependencyList&      dependencies,
-                                    const PomResultList& results)
+CoordinateList drop_project_modules(CoordinateList&    dependencies,
+                                    const PomFileList& results)
 {
     // the first pom with a coordinate names it in the log
-    std::map< Dependency, const fs::path* > modules;
+    std::map< Coordinate, const fs::path* > modules;
     for (const auto& result : results)
     {
         if (result.status == PomStatus::read &&
-            !result.project.artifact_id.empty())
+            !result.own_coordinate.artifact_id.empty())
         {
-            modules.emplace(result.project, &result.file);
+            modules.emplace(result.own_coordinate, &result.file);
         }
     }
 
-    DependencyList dropped;
+    CoordinateList dropped;
     std::erase_if(dependencies,
-                  [&](const Dependency& dependency)
+                  [&](const Coordinate& dependency)
                   {
                       const auto found = modules.find(dependency);
                       if (found == modules.end())

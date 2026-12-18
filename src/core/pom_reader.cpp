@@ -18,10 +18,10 @@ namespace
 constexpr std::string_view default_plugin_group_id = "org.apache.maven.plugins";
 
 /* groupId/artifactId of a <dependency> or <plugin>, trimmed, case kept. */
-Dependency read_coordinate(pugi::xml_node   node,
+Coordinate read_coordinate(pugi::xml_node   node,
                            std::string_view default_group_id)
 {
-    Dependency dep;
+    Coordinate dep;
     dep.group_id    = trim(node.child_value("groupId"));
     dep.artifact_id = trim(node.child_value("artifactId"));
     if (dep.group_id.empty())
@@ -31,19 +31,19 @@ Dependency read_coordinate(pugi::xml_node   node,
     return dep;
 }
 
-/* Append the children of `container` named `child` to result.entries. An
+/* Append the children of `container` named `child` to result.declarations. An
  * entry without an artifactId is skipped and an entry without a groupId is
- * kept; both leave a warning in result.warnings. */
+ * kept; both leave a warning in result.diagnostics. */
 void collect(pugi::xml_node container, const char* child,
              std::string_view default_group_id, const Origin& origin,
-             PomResult& result)
+             PomFile& result)
 {
     for (pugi::xml_node node : container.children(child))
     {
-        Dependency dep = read_coordinate(node, default_group_id);
+        Coordinate dep = read_coordinate(node, default_group_id);
         if (dep.artifact_id.empty())
         {
-            result.warnings.push_back(
+            result.diagnostics.push_back(
                 fmt::format("<{}> in {} without artifactId at offset {}, "
                             "skipped",
                             child, origin.to_string(), node.offset_debug()));
@@ -51,18 +51,18 @@ void collect(pugi::xml_node container, const char* child,
         }
         if (dep.group_id.empty())
         {
-            result.warnings.push_back(fmt::format(
+            result.diagnostics.push_back(fmt::format(
                 "{} in {} has no groupId at offset {}", dep.artifact_id,
                 origin.to_string(), node.offset_debug()));
         }
-        result.entries.push_back({std::move(dep), origin});
+        result.declarations.push_back({std::move(dep), origin});
     }
 }
 
 /* The four sections of <project>, or of one <profile> (which has the same
  * ones), in this order. */
 void collect_sections(pugi::xml_node scope, const std::string& profile,
-                      PomResult& result)
+                      PomFile& result)
 {
     const pugi::xml_node build = scope.child("build");
     collect(scope.child("dependencies"), "dependency", {},
@@ -80,7 +80,7 @@ void collect_sections(pugi::xml_node scope, const std::string& profile,
 /* Maven's id of a profile that does not name one. */
 constexpr std::string_view default_profile_id = "default";
 
-PomCoordinate read_pom_coordinate(pugi::xml_node node)
+DeclaredGav read_gav(pugi::xml_node node)
 {
     return {trim(node.child_value("groupId")),
             trim(node.child_value("artifactId")),
@@ -105,12 +105,12 @@ PropertyMap read_properties(pugi::xml_node scope)
 /* Own coordinate, parent and properties of <project>. */
 void read_model(pugi::xml_node project, PomModel& model)
 {
-    model.own        = read_pom_coordinate(project);
+    model.own        = read_gav(project);
     model.properties = read_properties(project);
     if (const pugi::xml_node parent = project.child("parent"))
     {
         ParentReference reference;
-        reference.coordinate = read_pom_coordinate(parent);
+        reference.gav = read_gav(parent);
         if (const pugi::xml_node relative = parent.child("relativePath"))
         {
             reference.relative_path = trim(relative.child_value());
@@ -121,9 +121,9 @@ void read_model(pugi::xml_node project, PomModel& model)
 
 }  // namespace
 
-PomResult read_pom_file(const std::filesystem::path& file) noexcept
+PomFile read_pom_file(const std::filesystem::path& file) noexcept
 {
-    PomResult result;
+    PomFile result;
     result.file = file;
     try
     {
@@ -176,19 +176,19 @@ PomResult read_pom_file(const std::filesystem::path& file) noexcept
         }
 
         spdlog::debug("{}: {} dependencies, {} warnings", to_utf8(file),
-                      result.entries.size(), result.warnings.size());
+                      result.declarations.size(), result.diagnostics.size());
     } catch (const std::exception& e)
     {
         // a half-read file is a failed file: keep nothing of it
-        result.entries.clear();
-        result.warnings.clear();
+        result.declarations.clear();
+        result.diagnostics.clear();
         result.model  = {};
         result.status = PomStatus::failed;
         result.error  = e.what();
     } catch (...)
     {
-        result.entries.clear();
-        result.warnings.clear();
+        result.declarations.clear();
+        result.diagnostics.clear();
         result.model  = {};
         result.status = PomStatus::failed;
         result.error  = "unknown error";
@@ -196,12 +196,12 @@ PomResult read_pom_file(const std::filesystem::path& file) noexcept
     return result;
 }
 
-PomResultList read_pom_files(const PathList& files, ConcurrencyMode mode,
-                             std::size_t jobs)
+PomFileList read_pom_files(const PathList& files, ConcurrencyMode mode,
+                           std::size_t jobs)
 {
     spdlog::info("reading {} pom files with {} ({} jobs)", files.size(),
                  to_string(mode), jobs);
-    PomResultList results(files.size());
+    PomFileList results(files.size());
     // each task writes only its own slot; read_pom_file never throws
     run_indexed(mode, files.size(), jobs,
                 [&results, &files](std::size_t i)
@@ -211,7 +211,7 @@ PomResultList read_pom_files(const PathList& files, ConcurrencyMode mode,
     return results;
 }
 
-PomReadSummary summarize(const PomResultList& results)
+PomReadSummary summarize(const PomFileList& results)
 {
     PomReadSummary summary;
     summary.files = results.size();
@@ -220,13 +220,13 @@ PomReadSummary summarize(const PomResultList& results)
         switch (result.status)
         {
         case PomStatus::read:
-            if (result.warnings.empty())
+            if (result.diagnostics.empty())
             {
                 ++summary.clean;
             } else
             {
                 ++summary.with_warnings;
-                summary.warnings += result.warnings.size();
+                summary.warnings += result.diagnostics.size();
             }
             break;
         case PomStatus::not_a_pom:
@@ -240,7 +240,7 @@ PomReadSummary summarize(const PomResultList& results)
     return summary;
 }
 
-void log_pom_results(const PomResultList& results)
+void log_pom_results(const PomFileList& results)
 {
     for (const auto& result : results)
     {
@@ -249,7 +249,7 @@ void log_pom_results(const PomResultList& results)
             continue;
         }
         const std::string file = to_utf8(result.file);
-        for (const auto& warning : result.warnings)
+        for (const auto& warning : result.diagnostics)
         {
             spdlog::warn("{}: {}", file, warning);
         }
@@ -268,14 +268,14 @@ void log_pom_results(const PomResultList& results)
     }
 }
 
-DependencyList merge_dependencies(const PomResultList& results)
+CoordinateList merge_dependencies(const PomFileList& results)
 {
-    DependencyList all;
+    CoordinateList all;
     for (const auto& result : results)
     {
-        for (const auto& entry : result.entries)
+        for (const auto& entry : result.declarations)
         {
-            all.push_back(entry.dependency);
+            all.push_back(entry.coordinate);
         }
     }
     std::ranges::sort(all);
@@ -284,14 +284,14 @@ DependencyList merge_dependencies(const PomResultList& results)
     return all;
 }
 
-OriginIndex index_origins(const PomResultList& results)
+OriginIndex index_origins(const PomFileList& results)
 {
     OriginIndex index;
     for (const auto& result : results)
     {
-        for (const auto& entry : result.entries)
+        for (const auto& entry : result.declarations)
         {
-            index[entry.dependency].push_back(entry.origin);
+            index[entry.coordinate].push_back(entry.origin);
         }
     }
     for (auto& [dependency, origins] : index)
