@@ -141,12 +141,12 @@ enum class PomStatus
 struct PomFile
 {
         std::filesystem::path      file;
-        // in the order of the file; after resolve_poms, with ${...} expanded
+        // in the order of the file; after resolve_maven_inheritance, with ${...} expanded
         // where the properties are known
         DeclarationList            declarations;
         PomModel                   model;
         // this pom's own groupId:artifactId, inherited and expanded; set by
-        // resolve_poms
+        // resolve_maven_inheritance
         Coordinate                 own_coordinate;
         // problems that did not stop the read, as log lines
         std::vector< std::string > diagnostics;

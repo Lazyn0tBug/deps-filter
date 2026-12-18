@@ -154,36 +154,35 @@ const std::string* find_in(const PropertyMap& map, std::string_view name)
 class Resolver
 {
     public:
-        explicit Resolver(PomFileList& results) : results_ {results}
+        explicit Resolver(PomFileList& poms) : poms_ {poms}
         {
-            for (std::size_t i = 0; i < results_.size(); ++i)
+            for (std::size_t i = 0; i < poms_.size(); ++i)
             {
-                if (results_[i].status != PomStatus::read)
+                if (poms_[i].status != PomStatus::read)
                 {
                     continue;
                 }
-                by_path_.emplace(normal_path(results_[i].file), i);
-                by_key_[key_of(inherited_gav(results_[i].model))].push_back(i);
+                by_path_.emplace(normal_path(poms_[i].file), i);
+                by_key_[key_of(inherited_gav(poms_[i].model))].push_back(i);
             }
-            parent_.resize(results_.size());
-            external_.resize(results_.size(), false);
-            effective_.resize(results_.size());
+            parent_.resize(poms_.size());
+            external_.resize(poms_.size(), false);
+            effective_.resize(poms_.size());
         }
 
         ResolveSummary run()
         {
-            for (std::size_t i = 0; i < results_.size(); ++i)
+            for (std::size_t i = 0; i < poms_.size(); ++i)
             {
-                if (results_[i].status == PomStatus::read &&
-                    results_[i].model.parent)
+                if (poms_[i].status == PomStatus::read && poms_[i].model.parent)
                 {
                     find_parent(i);
                 }
             }
             break_cycles();
-            for (std::size_t i = 0; i < results_.size(); ++i)
+            for (std::size_t i = 0; i < poms_.size(); ++i)
             {
-                if (results_[i].status == PomStatus::read)
+                if (poms_[i].status == PomStatus::read)
                 {
                     expand_pom(i);
                 }
@@ -192,7 +191,7 @@ class Resolver
         }
 
     private:
-        PomFileList&                                        results_;
+        PomFileList&                                        poms_;
         std::map< fs::path, std::size_t >                   by_path_;
         std::map< std::string, std::vector< std::size_t > > by_key_;
         std::vector< std::optional< std::size_t > >         parent_;
@@ -203,19 +202,19 @@ class Resolver
 
         void warn(std::size_t i, std::string message)
         {
-            results_[i].diagnostics.push_back(std::move(message));
+            poms_[i].diagnostics.push_back(std::move(message));
         }
 
         std::string file(std::size_t i) const
         {
-            return to_utf8(results_[i].file);
+            return to_utf8(poms_[i].file);
         }
 
         /* The pom at <relativePath>, when it was read; nullopt when the
          * path is empty or leads to no pom that was read. */
         std::optional< std::size_t > at_relative_path(std::size_t i) const
         {
-            const ParentReference& parent = *results_[i].model.parent;
+            const ParentReference& parent = *poms_[i].model.parent;
             const std::string      relative =
                 parent.relative_path.value_or("../pom.xml");
             if (relative.empty())
@@ -223,7 +222,7 @@ class Resolver
                 return std::nullopt;
             }
             fs::path path =
-                results_[i].file.parent_path() / path_from_utf8(relative);
+                poms_[i].file.parent_path() / path_from_utf8(relative);
             std::error_code ec;
             if (fs::is_directory(path, ec))
             {
@@ -239,14 +238,13 @@ class Resolver
 
         void find_parent(std::size_t i)
         {
-            const ParentReference& reference = *results_[i].model.parent;
+            const ParentReference& reference = *poms_[i].model.parent;
             const DeclaredGav&     wanted    = reference.gav;
             const std::string      key       = key_of(wanted);
 
             if (const auto at_path = at_relative_path(i))
             {
-                const DeclaredGav found =
-                    inherited_gav(results_[*at_path].model);
+                const DeclaredGav found = inherited_gav(poms_[*at_path].model);
                 if (*at_path != i && key_of(found) == key)
                 {
                     take_parent(i, *at_path);
@@ -299,7 +297,7 @@ class Resolver
                     candidates,
                     [&](std::size_t j)
                     {
-                        return inherited_gav(results_[j].model).version ==
+                        return inherited_gav(poms_[j].model).version ==
                                wanted.version;
                     });
                 std::string all;
@@ -319,9 +317,8 @@ class Resolver
         {
             parent_[i] = j;
             ++summary_.local_parents;
-            const DeclaredGav& wanted = results_[i].model.parent->gav;
-            const std::string  version =
-                inherited_gav(results_[j].model).version;
+            const DeclaredGav& wanted  = poms_[i].model.parent->gav;
+            const std::string  version = inherited_gav(poms_[j].model).version;
             if (!wanted.version.empty() && !version.empty() &&
                 !has_reference(wanted.version) && !has_reference(version) &&
                 wanted.version != version)
@@ -343,8 +340,8 @@ class Resolver
                 on_path,
                 done
             };
-            std::vector< Mark > mark(results_.size(), Mark::none);
-            for (std::size_t start = 0; start < results_.size(); ++start)
+            std::vector< Mark > mark(poms_.size(), Mark::none);
+            for (std::size_t start = 0; start < poms_.size(); ++start)
             {
                 std::vector< std::size_t > path;
                 std::size_t                j = start;
@@ -369,11 +366,11 @@ class Resolver
                         loop += file(*it) + " -> ";
                     }
                     loop += file(j);
-                    warn(last, fmt::format(
-                                   "parent {} leads back to this pom "
-                                   "({}); the parent is ignored",
-                                   results_[last].model.parent->gav.to_string(),
-                                   loop));
+                    warn(last,
+                         fmt::format("parent {} leads back to this pom "
+                                     "({}); the parent is ignored",
+                                     poms_[last].model.parent->gav.to_string(),
+                                     loop));
                     parent_[last] = std::nullopt;
                     --summary_.local_parents;
                 }
@@ -399,7 +396,7 @@ class Resolver
                 const auto  parent = parent_[*it];
                 PropertyMap merged =
                     parent ? *effective_[*parent] : PropertyMap {};
-                for (const auto& [name, value] : results_[*it].model.properties)
+                for (const auto& [name, value] : poms_[*it].model.properties)
                 {
                     merged[name] = value;
                 }
@@ -414,8 +411,8 @@ class Resolver
 
         void expand_pom(std::size_t i)
         {
-            PomFile&           result     = results_[i];
-            const PropertyMap  builtins   = builtin_properties(result.model);
+            PomFile&           pom        = poms_[i];
+            const PropertyMap  builtins   = builtin_properties(pom.model);
             const PropertyMap& properties = effective_properties(i);
             const std::string  hint =
                 external_[i] ? " (an outside parent may define it)" : "";
@@ -442,25 +439,25 @@ class Resolver
             };
             const PropertyLookup project_lookup = lookup_in(nullptr);
 
-            const DeclaredGav own = inherited_gav(result.model);
-            result.own_coordinate = {
+            const DeclaredGav own = inherited_gav(pom.model);
+            pom.own_coordinate    = {
                 expand_properties(own.group_id, project_lookup).text,
                 expand_properties(own.artifact_id, project_lookup).text};
 
-            for (Declaration& entry : result.declarations)
+            for (Declaration& declaration : pom.declarations)
             {
-                Coordinate& dep = entry.coordinate;
+                Coordinate& dep = declaration.coordinate;
                 if (!has_reference(dep.group_id) &&
                     !has_reference(dep.artifact_id))
                 {
                     continue;
                 }
                 const PropertyMap* profile = nullptr;
-                if (!entry.origin.profile.empty())
+                if (!declaration.origin.profile.empty())
                 {
-                    const auto found = result.model.profile_properties.find(
-                        entry.origin.profile);
-                    if (found != result.model.profile_properties.end())
+                    const auto found = pom.model.profile_properties.find(
+                        declaration.origin.profile);
+                    if (found != pom.model.profile_properties.end())
                     {
                         profile = &found->second;
                     }
@@ -484,15 +481,15 @@ class Resolver
                 {
                     warn(i, fmt::format("{} in {}: property {} is not "
                                         "defined{}; left as written",
-                                        written, entry.origin.to_string(), name,
-                                        hint));
+                                        written, declaration.origin.to_string(),
+                                        name, hint));
                 }
                 for (const auto& cycle : group.cycles)
                 {
-                    warn(i,
-                         fmt::format("{} in {}: properties refer to each "
-                                     "other ({}); left as written",
-                                     written, entry.origin.to_string(), cycle));
+                    warn(i, fmt::format("{} in {}: properties refer to each "
+                                        "other ({}); left as written",
+                                        written, declaration.origin.to_string(),
+                                        cycle));
                 }
                 if (has_reference(dep.group_id) ||
                     has_reference(dep.artifact_id))
@@ -517,22 +514,22 @@ Expansion expand_properties(std::string_view text, const PropertyLookup& lookup)
     return out;
 }
 
-ResolveSummary resolve_poms(PomFileList& results)
+ResolveSummary resolve_maven_inheritance(PomFileList& poms)
 {
-    return Resolver(results).run();
+    return Resolver(poms).run();
 }
 
-CoordinateList drop_project_modules(CoordinateList&    dependencies,
-                                    const PomFileList& results)
+CoordinateList remove_own_modules(CoordinateList&    dependencies,
+                                  const PomFileList& poms)
 {
     // the first pom with a coordinate names it in the log
     std::map< Coordinate, const fs::path* > modules;
-    for (const auto& result : results)
+    for (const auto& pom : poms)
     {
-        if (result.status == PomStatus::read &&
-            !result.own_coordinate.artifact_id.empty())
+        if (pom.status == PomStatus::read &&
+            !pom.own_coordinate.artifact_id.empty())
         {
-            modules.emplace(result.own_coordinate, &result.file);
+            modules.emplace(pom.own_coordinate, &pom.file);
         }
     }
 

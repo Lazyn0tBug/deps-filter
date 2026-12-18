@@ -4,12 +4,12 @@
 
 using namespace deps_filter;
 
-TEST_CASE("to_lower changes ASCII letters only")
+TEST_CASE("ascii_lower changes ASCII letters only")
 {
-    CHECK(to_lower("Commons-LANG3") == "commons-lang3");
-    CHECK(to_lower("") == "");
+    CHECK(ascii_lower("Commons-LANG3") == "commons-lang3");
+    CHECK(ascii_lower("") == "");
     // bytes of a UTF-8 character stay as they are
-    CHECK(to_lower("ÄB") == "Äb");
+    CHECK(ascii_lower("ÄB") == "Äb");
 }
 
 TEST_CASE("trim strips blanks, CR and LF on both ends")

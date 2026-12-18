@@ -189,14 +189,15 @@ warning.
 | `src/core/types.*` | `Coordinate`, `Declaration`, `Origin`, `PomModel`, `PomFile`, `Classification` |
 | `src/core/text.*` | ASCII case mapping, trimming, UTF-8 path conversion |
 | `src/core/logging.*` | async console + rotating file logger (spdlog default logger) |
-| `src/core/concurrency.*` | `--mode` names and the backends (`run_indexed`) |
+| `src/core/concurrency.*` | `--mode` names and the backends (`parallel_for_each_index`) |
 | `src/core/folly_backend.cpp` | the folly backends, only with `DEPS_FILTER_WITH_FOLLY` |
 | `src/core/pom_finder.*` | directory walk, which files count as poms |
 | `src/core/pom_reader.*` | reading one pom, reading all of them, merging |
 | `src/core/pom_resolver.*` | parents and `${...}` properties over the poms read |
 | `src/core/filter_rules.*` | `filter.ini` and matching |
 | `src/core/report.*` | report file name and the xlsx writer |
-| `src/app/` | command line and `main` |
+| `src/core/scan.*` | `scan_project`: every stage of one run in order, and the summary lines |
+| `src/app/` | command line and `main`: options, logging, then `scan_project` |
 | `tests/` | doctest unit tests of the core library; `cli_test.cmake` and `data/` for the command-line tests |
 | `.github/` | CI workflow and the action that sets up vcpkg |
 

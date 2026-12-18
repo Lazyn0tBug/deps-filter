@@ -1,5 +1,5 @@
 // Logging set-up. All code logs through spdlog's default logger
-// (spdlog::info(...) etc.); init_logger() replaces it.
+// (spdlog::info(...) etc.); start_logging() replaces it.
 #pragma once
 
 #include <filesystem>
@@ -12,9 +12,9 @@ namespace deps_filter
  * directories of log_file are created. Warnings and errors are flushed at
  * once. Throws spdlog::spdlog_ex when the log file cannot be opened; the
  * default logger is then left as it was. */
-void init_logger(const std::filesystem::path& log_file,
-                 spdlog::level::level_enum    level);
+void start_logging(const std::filesystem::path& log_file,
+                   spdlog::level::level_enum    level);
 
 /* Write out queued messages and stop the logging thread. Call before exit. */
-void shutdown_logger();
+void stop_logging();
 }  // namespace deps_filter

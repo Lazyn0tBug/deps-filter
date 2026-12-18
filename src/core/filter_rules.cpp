@@ -207,8 +207,8 @@ const FilterRule* deciding_rule(const FilterRules& rules,
     return last == rules.rend() ? nullptr : &*last;
 }
 
-Classification filter_dependencies(const CoordinateList& dependencies,
-                                   const FilterRules&    rules)
+Classification classify(const CoordinateList& dependencies,
+                        const FilterRules&    rules)
 {
     Classification result;
     for (const Coordinate& dep : dependencies)
@@ -248,8 +248,8 @@ RuleAudit audit_rules(const FilterRules&    rules,
     FilterRules folded = rules;
     for (FilterRule& rule : folded)
     {
-        rule.group    = to_lower(std::move(rule.group));
-        rule.artifact = to_lower(std::move(rule.artifact));
+        rule.group    = ascii_lower(std::move(rule.group));
+        rule.artifact = ascii_lower(std::move(rule.artifact));
     }
 
     RuleAudit                  audit;
@@ -263,7 +263,7 @@ RuleAudit audit_rules(const FilterRules&    rules,
         }
 
         const FilterRule* loose = deciding_rule(
-            folded, {to_lower(dep.group_id), to_lower(dep.artifact_id)});
+            folded, {ascii_lower(dep.group_id), ascii_lower(dep.artifact_id)});
         if (confirms(exact) == confirms(loose))
         {
             continue;

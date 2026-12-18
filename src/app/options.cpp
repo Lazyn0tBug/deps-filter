@@ -124,12 +124,12 @@ std::optional< Options > parse_options(int argc, char* argv[], int& exit_code)
     options.filter  = path_from_utf8(filter);
     options.log_file       = path_from_utf8(log_file);
     options.log_file_given = log_file_option->count() > 0;
-    options.format   = to_lower(format);
+    options.format   = ascii_lower(format);
     options.jobs     = jobs;
 
     // the validators above have accepted both, so these cannot fail
-    options.mode      = parse_concurrency_mode(to_lower(mode)).value();
-    options.log_level = spdlog::level::from_str(to_lower(log_level));
+    options.mode      = parse_concurrency_mode(ascii_lower(mode)).value();
+    options.log_level = spdlog::level::from_str(ascii_lower(log_level));
     return options;
 }
 }  // namespace deps_filter::app

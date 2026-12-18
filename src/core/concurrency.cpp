@@ -169,8 +169,8 @@ std::vector< std::string_view > concurrency_mode_names()
     return names;
 }
 
-void run_indexed(ConcurrencyMode mode, std::size_t count, std::size_t jobs,
-                 const IndexedTask& task)
+void parallel_for_each_index(ConcurrencyMode mode, std::size_t count,
+                             std::size_t jobs, const IndexedTask& task)
 {
     if (jobs == 0)
     {

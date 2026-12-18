@@ -199,7 +199,7 @@ TEST_CASE("the last matching rule decides, exclusions included")
     CHECK(confirmed(rules({"!a:b", "a:*"}), {"a", "b"}));
 }
 
-TEST_CASE("filter_dependencies splits and keeps the input order")
+TEST_CASE("classify splits and keeps the input order")
 {
     const CoordinateList deps {
         {"org.springframework", "spring-core"},
@@ -208,7 +208,7 @@ TEST_CASE("filter_dependencies splits and keeps the input order")
         {"io.netty", "netty-all"},
         {"org.springframework", "spring-jcl"},
     };
-    const Classification result = filter_dependencies(
+    const Classification result = classify(
         deps, rules({"org.springframework*:*", "io.netty:*",
                      "!org.springframework:spring-jcl"}));
     CHECK(result.unknown ==
@@ -221,7 +221,7 @@ TEST_CASE("filter_dependencies splits and keeps the input order")
                "org.springframework*:*"},
               {{"io.netty", "netty-all"}, "io.netty:*"}});
 
-    const Classification none = filter_dependencies(deps, {});
+    const Classification none = classify(deps, {});
     CHECK(none.unknown == deps);
     CHECK(none.confirmed.empty());
 }

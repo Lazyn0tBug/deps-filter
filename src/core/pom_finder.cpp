@@ -24,7 +24,7 @@ bool is_skipped_directory(const fs::path& dir)
 
 bool is_pom_file(const fs::path& file)
 {
-    const std::string name = to_lower(to_utf8(file.filename()));
+    const std::string name = ascii_lower(to_utf8(file.filename()));
     return name.ends_with(".xml") && name.find("pom") != std::string::npos &&
            !name.starts_with(".flattened");
 }

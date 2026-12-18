@@ -46,6 +46,7 @@ add_library(deps_filter_core STATIC
     src/core/pom_reader.cpp
     src/core/pom_resolver.cpp
     src/core/report.cpp
+    src/core/scan.cpp
     src/core/text.cpp
     src/core/types.cpp)
 target_include_directories(deps_filter_core PUBLIC src)

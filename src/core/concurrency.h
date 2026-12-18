@@ -46,12 +46,12 @@ using IndexedTask = std::function< void(std::size_t index) >;
  *
  * Tasks for different indexes may run concurrently, so a task should only
  * write to state owned by its index. Everything a task wrote happens-before
- * run_indexed() returns.
+ * parallel_for_each_index() returns.
  *
  * A task that throws does not stop the others. After all have finished,
  * the exception of the lowest failing index is rethrown, so the outcome
  * does not depend on scheduling.
  */
-void run_indexed(ConcurrencyMode mode, std::size_t count, std::size_t jobs,
-                 const IndexedTask& task);
+void parallel_for_each_index(ConcurrencyMode mode, std::size_t count,
+                             std::size_t jobs, const IndexedTask& task);
 }  // namespace deps_filter

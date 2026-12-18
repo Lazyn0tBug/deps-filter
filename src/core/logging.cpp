@@ -9,8 +9,8 @@
 
 namespace deps_filter
 {
-void init_logger(const std::filesystem::path& log_file,
-                 spdlog::level::level_enum    level)
+void start_logging(const std::filesystem::path& log_file,
+                   spdlog::level::level_enum    level)
 {
     std::vector< spdlog::sink_ptr > sinks {
         std::make_shared< spdlog::sinks::stdout_color_sink_mt >()};
@@ -38,7 +38,7 @@ void init_logger(const std::filesystem::path& log_file,
     spdlog::set_default_logger(std::move(logger));
 }
 
-void shutdown_logger()
+void stop_logging()
 {
     // Keep our own reference until the worker thread has been joined:
     // flush() on an async logger only queues the flush, and the worker still

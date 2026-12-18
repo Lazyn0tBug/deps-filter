@@ -24,7 +24,7 @@ CoordinateList coordinates(const PomFile& result)
 }
 }  // namespace
 
-TEST_CASE("read_pom_file reads all four sections")
+TEST_CASE("parse_pom reads all four sections")
 {
     TempDir dir;
     write_file(dir / "pom.xml", R"(<?xml version="1.0" encoding="UTF-8"?>
@@ -48,7 +48,7 @@ TEST_CASE("read_pom_file reads all four sections")
   </build>
 </project>)");
 
-    const PomFile result = read_pom_file(dir / "pom.xml");
+    const PomFile result = parse_pom(dir / "pom.xml");
     CHECK(result.status == PomStatus::read);
     CHECK(result.clean());
     CHECK(result.error.empty());
@@ -66,7 +66,7 @@ TEST_CASE("read_pom_file reads all four sections")
           });
 }
 
-TEST_CASE("read_pom_file reads every profile, active or not")
+TEST_CASE("parse_pom reads every profile, active or not")
 {
     TempDir dir;
     write_file(dir / "pom.xml", R"(<project>
@@ -92,7 +92,7 @@ TEST_CASE("read_pom_file reads every profile, active or not")
     </profile>
   </profiles>
 </project>)");
-    const PomFile result = read_pom_file(dir / "pom.xml");
+    const PomFile result = parse_pom(dir / "pom.xml");
     CHECK(result.clean());
     CHECK(result.declarations ==
           DeclarationList {
@@ -125,7 +125,7 @@ TEST_CASE("Origin::to_string names the section and the profile")
           Origin {"", PomSection::dependency_management});
 }
 
-TEST_CASE("read_pom_file keeps a missing groupId, skips a missing "
+TEST_CASE("parse_pom keeps a missing groupId, skips a missing "
           "artifactId, and warns about both")
 {
     TempDir dir;
@@ -134,7 +134,7 @@ TEST_CASE("read_pom_file keeps a missing groupId, skips a missing "
                "<dependency><artifactId>lonely</artifactId></dependency>"
                "<dependency><groupId>g</groupId></dependency>"
                "</dependencies></project>");
-    const PomFile result = read_pom_file(dir / "pom.xml");
+    const PomFile result = parse_pom(dir / "pom.xml");
     CHECK(result.status == PomStatus::read);
     CHECK_FALSE(result.clean());
     CHECK(coordinates(result) == CoordinateList {{"", "lonely"}});
@@ -144,41 +144,41 @@ TEST_CASE("read_pom_file keeps a missing groupId, skips a missing "
           std::string::npos);
 }
 
-TEST_CASE("read_pom_file: a non-pom XML is skipped, not failed")
+TEST_CASE("parse_pom: a non-pom XML is skipped, not failed")
 {
     TempDir dir;
     write_file(dir / "checkstyle-pom-rules.xml", "<settings><a/></settings>");
-    const PomFile result = read_pom_file(dir / "checkstyle-pom-rules.xml");
+    const PomFile result = parse_pom(dir / "checkstyle-pom-rules.xml");
     CHECK(result.status == PomStatus::not_a_pom);
     CHECK_FALSE(result.failed());
     CHECK(result.declarations.empty());
     CHECK(result.error.find("<settings>") != std::string::npos);
 }
 
-TEST_CASE("read_pom_file: broken XML and a missing file fail, never throw")
+TEST_CASE("parse_pom: broken XML and a missing file fail, never throw")
 {
     TempDir dir;
     write_file(dir / "pom.xml", "<project><dependencies><dependency>");
-    const PomFile broken = read_pom_file(dir / "pom.xml");
+    const PomFile broken = parse_pom(dir / "pom.xml");
     CHECK(broken.failed());
     CHECK(broken.declarations.empty());
     CHECK(broken.error.find("XML parse error") != std::string::npos);
 
-    const PomFile missing = read_pom_file(dir / "nope" / "pom.xml");
+    const PomFile missing = parse_pom(dir / "nope" / "pom.xml");
     CHECK(missing.failed());
     CHECK_FALSE(missing.error.empty());
 }
 
-TEST_CASE("read_pom_file reads a pom under a non-ASCII path")
+TEST_CASE("parse_pom reads a pom under a non-ASCII path")
 {
     TempDir dir;
     write_file(dir / "项目/模块/pom.xml", pom_with({"g:a"}));
-    const PomFile result = read_pom_file(dir / "项目/模块/pom.xml");
+    const PomFile result = parse_pom(dir / "项目/模块/pom.xml");
     CHECK(result.status == PomStatus::read);
     CHECK(coordinates(result) == CoordinateList {{"g", "a"}});
 }
 
-TEST_CASE("read_pom_files gives one result per file, in order, in every "
+TEST_CASE("parse_poms gives one result per file, in order, in every "
           "mode")
 {
     TempDir  dir;
@@ -194,7 +194,7 @@ TEST_CASE("read_pom_files gives one result per file, in order, in every "
     {
         CAPTURE(name);
         const PomFileList results =
-            read_pom_files(files, *parse_concurrency_mode(name), 4);
+            parse_poms(files, *parse_concurrency_mode(name), 4);
         REQUIRE(results.size() == files.size());
         for (std::size_t i = 0; i < files.size(); ++i)
         {
@@ -211,7 +211,7 @@ TEST_CASE("read_pom_files gives one result per file, in order, in every "
     }
 }
 
-TEST_CASE("summarize counts clean, warned, skipped and failed files")
+TEST_CASE("count_pom_outcomes counts clean, warned, skipped and failed files")
 {
     PomFileList results(5);
     results[1].diagnostics = {"w1", "w2"};
@@ -224,11 +224,11 @@ TEST_CASE("summarize counts clean, warned, skipped and failed files")
                                    .not_a_pom     = 1,
                                    .failed        = 1,
                                    .warnings      = 3};
-    CHECK(summarize(results) == expected);
-    CHECK(summarize({}) == PomReadSummary {});
+    CHECK(count_pom_outcomes(results) == expected);
+    CHECK(count_pom_outcomes({}) == PomReadSummary {});
 }
 
-TEST_CASE("merge_dependencies sorts and removes duplicates")
+TEST_CASE("unique_coordinates sorts and removes duplicates")
 {
     PomFileList results(3);
     const Origin deps {"", PomSection::dependencies};
@@ -236,11 +236,11 @@ TEST_CASE("merge_dependencies sorts and removes duplicates")
     results[1].declarations = {{{"a", "y"}, deps}, {{"a", "x"}, deps}};
     // a failed file has no entries; nothing of it is merged
     results[2].status = PomStatus::failed;
-    CHECK(merge_dependencies(results) ==
+    CHECK(unique_coordinates(results) ==
           CoordinateList {{"a", "x"}, {"a", "y"}, {"b", "x"}});
 }
 
-TEST_CASE("index_origins gathers every place a dependency was declared")
+TEST_CASE("origins_by_coordinate gathers every place a dependency was declared")
 {
     const Origin  deps {"", PomSection::dependencies};
     const Origin  managed {"", PomSection::dependency_management};
@@ -249,7 +249,7 @@ TEST_CASE("index_origins gathers every place a dependency was declared")
     results[0].declarations = {{{"a", "x"}, dev}, {{"a", "x"}, deps}};
     results[1].declarations = {{{"a", "x"}, managed}, {{"a", "x"}, deps},
                                {{"b", "y"}, managed}};
-    const OriginIndex index = index_origins(results);
+    const OriginIndex index = origins_by_coordinate(results);
     REQUIRE(index.size() == 2);
     // sorted, duplicates removed, outside profiles first
     CHECK(index.at({"a", "x"}) == std::vector< Origin > {deps, managed, dev});

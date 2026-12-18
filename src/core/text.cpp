@@ -4,7 +4,7 @@
 
 namespace deps_filter
 {
-std::string to_lower(std::string text)
+std::string ascii_lower(std::string text)
 {
     std::ranges::transform(text, text.begin(),
                            [](unsigned char c)

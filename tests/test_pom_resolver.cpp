@@ -39,8 +39,8 @@ Tree resolve_tree(const TempDir&                       dir,
         paths.push_back(dir / file);
     }
     Tree tree;
-    tree.results = read_pom_files(paths, ConcurrencyMode::sequential, 1);
-    tree.summary = resolve_poms(tree.results);
+    tree.results = parse_poms(paths, ConcurrencyMode::sequential, 1);
+    tree.summary = resolve_maven_inheritance(tree.results);
     return tree;
 }
 
@@ -124,7 +124,7 @@ TEST_CASE("expand_properties replaces references, also inside values")
     CHECK(expand_properties("$a}", lookup).text == "$a}");
 }
 
-TEST_CASE("read_pom_file reads the own coordinate, parent and properties")
+TEST_CASE("parse_pom reads the own coordinate, parent and properties")
 {
     TempDir dir;
     write_file(dir / "pom.xml", R"(<project>
@@ -139,7 +139,7 @@ TEST_CASE("read_pom_file reads the own coordinate, parent and properties")
     <profile><id>ci</id></profile>
   </profiles>
 </project>)");
-    const PomFile result = read_pom_file(dir / "pom.xml");
+    const PomFile result = parse_pom(dir / "pom.xml");
     REQUIRE(result.status == PomStatus::read);
     const PomModel& model = result.model;
     CHECK(model.own == DeclaredGav {"", "app", ""});
@@ -158,17 +158,17 @@ TEST_CASE("read_pom_file reads the own coordinate, parent and properties")
 
     write_file(dir / "x/pom.xml", "<project><parent><artifactId>p</artifactId>"
                                   "<relativePath/></parent></project>");
-    const PomFile empty_path = read_pom_file(dir / "x/pom.xml");
+    const PomFile empty_path = parse_pom(dir / "x/pom.xml");
     REQUIRE(empty_path.model.parent);
     CHECK(empty_path.model.parent->relative_path == "");
 
     write_file(dir / "y/pom.xml", "<project><parent/></project>");
-    CHECK_FALSE(read_pom_file(dir / "y/pom.xml")
-                    .model.parent->relative_path.has_value());
+    CHECK_FALSE(
+        parse_pom(dir / "y/pom.xml").model.parent->relative_path.has_value());
 }
 
-TEST_CASE("resolve_poms inherits properties and coordinates from the "
-          "parent at ../pom.xml")
+TEST_CASE("resolve_maven_inheritance: properties and coordinates come "
+          "from the parent at ../pom.xml")
 {
     TempDir dir;
     write_file(dir / "pom.xml",
@@ -209,8 +209,8 @@ TEST_CASE("resolve_poms inherits properties and coordinates from the "
                                           .unexpanded_entries = 0});
 }
 
-TEST_CASE("resolve_poms follows relativePath to a file or a directory, and "
-          "finds a parent by coordinate otherwise")
+TEST_CASE("resolve_maven_inheritance: relativePath to a file or a "
+          "directory, else the parent by coordinate")
 {
     TempDir           dir;
     const std::string parent_pom =
@@ -244,8 +244,8 @@ TEST_CASE("resolve_poms follows relativePath to a file or a directory, and "
     CHECK(tree.summary.local_parents == 3);
 }
 
-TEST_CASE("resolve_poms: a relativePath to another pom warns and falls back "
-          "to the coordinate")
+TEST_CASE("resolve_maven_inheritance: a relativePath to another pom "
+          "warns and falls back to the coordinate")
 {
     TempDir dir;
     write_file(
@@ -281,7 +281,8 @@ TEST_CASE("resolve_poms: a relativePath to another pom warns and falls back "
     });
 }
 
-TEST_CASE("resolve_poms: an outside parent leaves its properties unknown")
+TEST_CASE("resolve_maven_inheritance: an outside parent leaves its "
+          "properties unknown")
 {
     TempDir dir;
     write_file(dir / "pom.xml",
@@ -319,7 +320,8 @@ TEST_CASE("resolve_poms: an outside parent leaves its properties unknown")
                                           .unexpanded_entries = 2});
 }
 
-TEST_CASE("resolve_poms: profile properties apply to that profile only")
+TEST_CASE("resolve_maven_inheritance: profile properties apply to that "
+          "profile only")
 {
     TempDir dir;
     write_file(dir / "pom.xml", R"(<project>
@@ -355,7 +357,8 @@ TEST_CASE("resolve_poms: profile properties apply to that profile only")
                                        "left as written"));
 }
 
-TEST_CASE("resolve_poms: several poms with the parent's coordinate")
+TEST_CASE("resolve_maven_inheritance: several poms with the parent's "
+          "coordinate")
 {
     TempDir           dir;
     const std::string parent_ref =
@@ -382,7 +385,8 @@ TEST_CASE("resolve_poms: several poms with the parent's coordinate")
     CHECK(has_warning(tree.results[0], "parent g:p:2 matches 2 poms"));
 }
 
-TEST_CASE("resolve_poms: parents that lead back in a loop are cut")
+TEST_CASE("resolve_maven_inheritance: parents that lead back in a loop "
+          "are cut")
 {
     TempDir dir;
     write_file(dir / "a/pom.xml",
@@ -405,8 +409,8 @@ TEST_CASE("resolve_poms: parents that lead back in a loop are cut")
     CHECK(tree.summary.local_parents == 1);
 }
 
-TEST_CASE("resolve_poms: properties that refer to each other are warned "
-          "about, and failed files are left alone")
+TEST_CASE("resolve_maven_inheritance: properties that refer to each "
+          "other are warned about, and failed files are left alone")
 {
     TempDir dir;
     write_file(dir / "a/pom.xml",
@@ -424,7 +428,7 @@ TEST_CASE("resolve_poms: properties that refer to each other are warned "
     CHECK(tree.results[1].own_coordinate == Coordinate {});
 }
 
-TEST_CASE("drop_project_modules takes out the project's own poms")
+TEST_CASE("remove_own_modules takes out the project's own poms")
 {
     TempDir dir;
     write_file(dir / "pom.xml",
@@ -448,9 +452,9 @@ TEST_CASE("drop_project_modules takes out the project's own poms")
     const Tree tree = resolve_tree(
         dir, {"broken/pom.xml", "core/pom.xml", "pom.xml", "web/pom.xml"});
 
-    CoordinateList       dependencies = merge_dependencies(tree.results);
+    CoordinateList       dependencies = unique_coordinates(tree.results);
     const CoordinateList dropped =
-        drop_project_modules(dependencies, tree.results);
+        remove_own_modules(dependencies, tree.results);
     CHECK(dropped == CoordinateList {
                          {"shop", "shop-core"}
     });
@@ -462,7 +466,7 @@ TEST_CASE("drop_project_modules takes out the project's own poms")
     CoordinateList none {
         {"a", "b"}
     };
-    CHECK(drop_project_modules(none, {}).empty());
+    CHECK(remove_own_modules(none, {}).empty());
     CHECK(none == CoordinateList {
                       {"a", "b"}
     });

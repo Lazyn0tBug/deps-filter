@@ -10,6 +10,7 @@ add_executable(deps_filter_tests
     test_pom_reader.cpp
     test_pom_resolver.cpp
     test_report.cpp
+    test_scan.cpp
     test_text.cpp)
 # xlnt only to read the written report back
 target_link_libraries(deps_filter_tests PRIVATE

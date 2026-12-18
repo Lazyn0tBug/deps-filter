@@ -9,7 +9,7 @@
 
 namespace deps_filter
 {
-/* Counts of what read_pom_files produced. */
+/* Counts of what parse_poms produced. */
 struct PomReadSummary
 {
         std::size_t files {};          // pom files read or tried
@@ -25,32 +25,32 @@ struct PomReadSummary
 /*
  * Read <dependencies>, <dependencyManagement>, <build><plugins> and
  * <build><pluginManagement> of one pom, and the same four sections of every
- * <profile>, each entry with its Origin. Never throws: a file that cannot be
- * read comes back failed with its error set, and well-formed XML whose root
- * is not <project> comes back as not_a_pom.
+ * <profile>, each declaration with its Origin. Never throws: a file that
+ * cannot be read comes back failed with its error set, and well-formed XML
+ * whose root is not <project> comes back as not_a_pom.
  */
-PomFile read_pom_file(const std::filesystem::path& file) noexcept;
+PomFile parse_pom(const std::filesystem::path& file) noexcept;
 
 /*
  * Read every pom with the chosen backend and up to `jobs` worker threads.
- * One result per file, in the order of `files`, whatever the backend; a file
- * that cannot be read gives a result with its error, never an exception.
+ * One pom per file, in the order of `files`, whatever the backend; a file
+ * that cannot be read gives a pom with its error, never an exception.
  */
-PomFileList read_pom_files(const PathList& files, ConcurrencyMode mode,
-                           std::size_t jobs);
+PomFileList parse_poms(const PathList& files, ConcurrencyMode mode,
+                       std::size_t jobs);
 
 /* Count clean, warned and failed files. */
-PomReadSummary summarize(const PomFileList& results);
+PomReadSummary count_pom_outcomes(const PomFileList& poms);
 
 /* Log every warning and skipped non-pom (warn) and every failed file
- * (error) of `results`, in the order of `results`, each line starting with
+ * (error) of `poms`, in the order of `poms`, each line starting with
  * the file it is about. */
-void log_pom_results(const PomFileList& results);
+void log_pom_diagnostics(const PomFileList& poms);
 
 /* Every dependency of the files that were read, sorted and without
  * duplicates. */
-CoordinateList merge_dependencies(const PomFileList& results);
+CoordinateList unique_coordinates(const PomFileList& poms);
 
-/* Every place each dependency of `results` was declared. */
-OriginIndex index_origins(const PomFileList& results);
+/* Every place each dependency of `poms` was declared. */
+OriginIndex origins_by_coordinate(const PomFileList& poms);
 }  // namespace deps_filter

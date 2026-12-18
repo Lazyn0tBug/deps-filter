@@ -72,8 +72,8 @@ const FilterRule* deciding_rule(const FilterRules& rules,
 
 /* Split into coordinates no rule confirms (unknown) and those a rule
  * confirms (confirmed, each with its rule); both keep the input order. */
-Classification filter_dependencies(const CoordinateList& dependencies,
-                                   const FilterRules&    rules);
+Classification classify(const CoordinateList& dependencies,
+                        const FilterRules&    rules);
 
 /* What audit_rules found, for the summary. */
 struct RuleAudit

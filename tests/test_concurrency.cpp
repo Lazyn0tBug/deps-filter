@@ -27,7 +27,8 @@ TEST_CASE("mode names parse back to the same mode")
     CHECK_FALSE(parse_concurrency_mode("SEQUENTIAL").has_value());
 }
 
-TEST_CASE("run_indexed calls every index exactly once, in every mode")
+TEST_CASE("parallel_for_each_index calls every index exactly once, in "
+          "every mode")
 {
     for (const auto name : concurrency_mode_names())
     {
@@ -41,12 +42,13 @@ TEST_CASE("run_indexed calls every index exactly once, in every mode")
                 CAPTURE(count);
                 std::vector< std::atomic< int > > calls(count);
                 std::vector< std::size_t >        written(count, 0);
-                run_indexed(mode, count, jobs,
-                            [&](std::size_t i)
-                            {
-                                ++calls[i];
-                                written[i] = i * 2;  // own slot only
-                            });
+                parallel_for_each_index(mode, count, jobs,
+                                        [&](std::size_t i)
+                                        {
+                                            ++calls[i];
+                                            // own slot only
+                                            written[i] = i * 2;
+                                        });
                 for (std::size_t i = 0; i < count; ++i)
                 {
                     CHECK(calls[i] == 1);
@@ -57,7 +59,7 @@ TEST_CASE("run_indexed calls every index exactly once, in every mode")
     }
 }
 
-TEST_CASE("run_indexed never runs more than `jobs` tasks at once")
+TEST_CASE("parallel_for_each_index never runs more than `jobs` tasks at once")
 {
     for (const auto name : concurrency_mode_names())
     {
@@ -68,26 +70,25 @@ TEST_CASE("run_indexed never runs more than `jobs` tasks at once")
             CAPTURE(jobs);
             std::atomic< int > running {0};
             std::atomic< int > peak {0};
-            run_indexed(mode, 60, jobs,
-                        [&](std::size_t)
-                        {
-                            const int now = ++running;
-                            int       seen = peak.load();
-                            while (now > seen &&
-                                   !peak.compare_exchange_weak(seen, now))
-                            {
-                            }
-                            std::this_thread::sleep_for(
-                                std::chrono::microseconds(200));
-                            --running;
-                        });
+            parallel_for_each_index(
+                mode, 60, jobs,
+                [&](std::size_t)
+                {
+                    const int now  = ++running;
+                    int       seen = peak.load();
+                    while (now > seen && !peak.compare_exchange_weak(seen, now))
+                    {}
+                    std::this_thread::sleep_for(std::chrono::microseconds(200));
+                    --running;
+                });
             CHECK(peak.load() >= 1);
             CHECK(peak.load() <= static_cast< int >(jobs));
         }
     }
 }
 
-TEST_CASE("run_indexed rethrows the lowest failing index after all ran")
+TEST_CASE("parallel_for_each_index rethrows the lowest failing index "
+          "after all ran")
 {
     for (const auto name : concurrency_mode_names())
     {
@@ -100,16 +101,16 @@ TEST_CASE("run_indexed rethrows the lowest failing index after all ran")
             std::string                       message;
             try
             {
-                run_indexed(mode, calls.size(), jobs,
-                            [&](std::size_t i)
-                            {
-                                ++calls[i];
-                                if (i == 70 || i == 30 || i == 99)
-                                {
-                                    throw std::runtime_error(
-                                        "bad " + std::to_string(i));
-                                }
-                            });
+                parallel_for_each_index(mode, calls.size(), jobs,
+                                        [&](std::size_t i)
+                                        {
+                                            ++calls[i];
+                                            if (i == 70 || i == 30 || i == 99)
+                                            {
+                                                throw std::runtime_error(
+                                                    "bad " + std::to_string(i));
+                                            }
+                                        });
             } catch (const std::runtime_error& e)
             {
                 message = e.what();
@@ -121,13 +122,13 @@ TEST_CASE("run_indexed rethrows the lowest failing index after all ran")
     }
 }
 
-TEST_CASE("run_indexed rejects zero jobs")
+TEST_CASE("parallel_for_each_index rejects zero jobs")
 {
     for (const auto name : concurrency_mode_names())
     {
         CAPTURE(name);
-        CHECK_THROWS_AS(run_indexed(*parse_concurrency_mode(name), 3, 0,
-                                    [](std::size_t) {}),
+        CHECK_THROWS_AS(parallel_for_each_index(*parse_concurrency_mode(name),
+                                                3, 0, [](std::size_t) {}),
                         std::invalid_argument);
     }
 }

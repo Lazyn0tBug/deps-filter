@@ -9,7 +9,7 @@ namespace deps_filter
 {
 /* ASCII-only lower case: Maven coordinates are ASCII, and std::tolower on a
  * negative char is undefined behaviour. */
-std::string to_lower(std::string text);
+std::string ascii_lower(std::string text);
 
 /* Strip spaces, tabs, CR and LF on both ends. A filter.ini saved on Windows
  * and read on Linux keeps its '\r' otherwise. */
