@@ -2,7 +2,7 @@
 // thread_pool. Compiled only with DEPS_FILTER_WITH_FOLLY; this is the only
 // file that includes folly.
 
-#include "core/concurrency_detail.h"
+#include "core/common/concurrency_detail.h"
 
 #include <folly/executors/CPUThreadPoolExecutor.h>
 #include <folly/futures/Future.h>

@@ -1,6 +1,6 @@
-#include "core/concurrency.h"
+#include "core/common/concurrency.h"
 
-#include "core/concurrency_detail.h"
+#include "core/common/concurrency_detail.h"
 
 #include <algorithm>
 #include <atomic>

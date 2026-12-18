@@ -1,9 +1,9 @@
 // Command line entry of deps_filter.
 
 #include "app/options.h"
-#include "core/logging.h"
+#include "core/common/logging.h"
+#include "core/common/text.h"
 #include "core/scan.h"
-#include "core/text.h"
 
 #include <exception>
 #include <iostream>

@@ -1,5 +1,5 @@
-#include "core/pom_reader.h"
-#include "core/pom_resolver.h"
+#include "core/maven/pom_parser.h"
+#include "core/maven/pom_resolver.h"
 #include "test_support.h"
 
 #include <algorithm>

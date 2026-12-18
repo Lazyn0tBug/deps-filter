@@ -1,6 +1,6 @@
 #include "test_support.h"
 
-#include "core/text.h"
+#include "core/common/text.h"
 
 #include <atomic>
 #include <chrono>

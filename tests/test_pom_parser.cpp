@@ -1,4 +1,4 @@
-#include "core/pom_reader.h"
+#include "core/maven/pom_parser.h"
 
 #include "test_support.h"
 

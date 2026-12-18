@@ -6,8 +6,9 @@ add_executable(deps_filter_tests
     test_support.cpp
     test_concurrency.cpp
     test_filter_rules.cpp
+    test_classification.cpp
     test_pom_finder.cpp
-    test_pom_reader.cpp
+    test_pom_parser.cpp
     test_pom_resolver.cpp
     test_report.cpp
     test_scan.cpp

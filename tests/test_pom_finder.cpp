@@ -1,6 +1,6 @@
-#include "core/pom_finder.h"
+#include "core/maven/pom_finder.h"
 
-#include "core/text.h"
+#include "core/common/text.h"
 #include "test_support.h"
 
 #include <doctest/doctest.h>

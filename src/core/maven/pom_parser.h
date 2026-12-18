@@ -1,8 +1,8 @@
 // Reading dependencies from pom files.
 #pragma once
 
-#include "core/concurrency.h"
-#include "core/types.h"
+#include "core/common/concurrency.h"
+#include "core/model/types.h"
 
 #include <cstddef>
 #include <filesystem>

@@ -1,7 +1,7 @@
 #include "core/scan.h"
 
-#include "core/report.h"
-#include "core/text.h"
+#include "core/common/text.h"
+#include "core/report/report.h"
 
 #include <chrono>
 #include <spdlog/spdlog.h>

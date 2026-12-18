@@ -39,16 +39,17 @@ find_package(Xlnt CONFIG REQUIRED)
 # ---------------------------------------------------------------------------
 # deps_filter_core: everything except the command line, so tests can link it.
 add_library(deps_filter_core STATIC
-    src/core/concurrency.cpp
-    src/core/filter_rules.cpp
-    src/core/logging.cpp
-    src/core/pom_finder.cpp
-    src/core/pom_reader.cpp
-    src/core/pom_resolver.cpp
-    src/core/report.cpp
-    src/core/scan.cpp
-    src/core/text.cpp
-    src/core/types.cpp)
+    src/core/common/concurrency.cpp
+    src/core/common/logging.cpp
+    src/core/common/text.cpp
+    src/core/model/types.cpp
+    src/core/maven/pom_finder.cpp
+    src/core/maven/pom_parser.cpp
+    src/core/maven/pom_resolver.cpp
+    src/core/rules/filter_rules.cpp
+    src/core/rules/classification.cpp
+    src/core/report/report.cpp
+    src/core/scan.cpp)
 target_include_directories(deps_filter_core PUBLIC src)
 # PUBLIC: the headers themselves need C++20 (operator<=>), so anything that
 # links the library, such as the tests, is compiled as C++20 too
@@ -75,7 +76,7 @@ target_compile_definitions(deps_filter PRIVATE
 if(DEPS_FILTER_WITH_FOLLY)
     find_package(folly CONFIG REQUIRED)
     # folly is confined to this one file; nothing else includes it
-    target_sources(deps_filter_core PRIVATE src/core/folly_backend.cpp)
+    target_sources(deps_filter_core PRIVATE src/core/common/folly_backend.cpp)
     target_link_libraries(deps_filter_core PRIVATE Folly::folly)
     # PUBLIC: the mode list in concurrency.h depends on it, so the library
     # and every user of its headers must agree
@@ -83,7 +84,7 @@ if(DEPS_FILTER_WITH_FOLLY)
     if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
         # GCC reports false (maybe-)uninitialized warnings inside folly's
         # own headers (folly/Function.h) once they are inlined here
-        set_source_files_properties(src/core/folly_backend.cpp PROPERTIES
+        set_source_files_properties(src/core/common/folly_backend.cpp PROPERTIES
             COMPILE_OPTIONS "-Wno-maybe-uninitialized;-Wno-uninitialized")
     endif()
 endif()

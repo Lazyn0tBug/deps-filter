@@ -1,7 +1,7 @@
 // Maven semantics over the poms that were read: parents and properties.
 #pragma once
 
-#include "core/types.h"
+#include "core/model/types.h"
 
 #include <cstddef>
 #include <functional>

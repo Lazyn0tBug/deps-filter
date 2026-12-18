@@ -186,16 +186,18 @@ warning.
 
 | path | content |
 | --- | --- |
-| `src/core/types.*` | `Coordinate`, `Declaration`, `Origin`, `PomModel`, `PomFile`, `Classification` |
-| `src/core/text.*` | ASCII case mapping, trimming, UTF-8 path conversion |
-| `src/core/logging.*` | async console + rotating file logger (spdlog default logger) |
-| `src/core/concurrency.*` | `--mode` names and the backends (`parallel_for_each_index`) |
-| `src/core/folly_backend.cpp` | the folly backends, only with `DEPS_FILTER_WITH_FOLLY` |
-| `src/core/pom_finder.*` | directory walk, which files count as poms |
-| `src/core/pom_reader.*` | reading one pom, reading all of them, merging |
-| `src/core/pom_resolver.*` | parents and `${...}` properties over the poms read |
-| `src/core/filter_rules.*` | `filter.ini` and matching |
-| `src/core/report.*` | report file name and the xlsx writer |
+| `src/core/common/` | shared plumbing that knows nothing about Maven |
+| `src/core/common/text.*` | ASCII case mapping, trimming, UTF-8 path conversion |
+| `src/core/common/logging.*` | async console + rotating file logger (spdlog default logger) |
+| `src/core/common/concurrency.*` | `--mode` names and the backends (`parallel_for_each_index`) |
+| `src/core/common/folly_backend.cpp` | the folly backends, only with `DEPS_FILTER_WITH_FOLLY` |
+| `src/core/model/types.*` | `Coordinate`, `Declaration`, `Origin`, `PomModel`, `PomFile`, `Classification` |
+| `src/core/maven/pom_finder.*` | directory walk, which files count as poms |
+| `src/core/maven/pom_parser.*` | parsing one pom, parsing all of them, unique coordinates |
+| `src/core/maven/pom_resolver.*` | parents and `${...}` properties over the poms parsed |
+| `src/core/rules/filter_rules.*` | `filter.ini` and matching one coordinate |
+| `src/core/rules/classification.*` | `classify` (unknown / confirmed) and the rule audit |
+| `src/core/report/report.*` | report file name and the xlsx writer |
 | `src/core/scan.*` | `scan_project`: every stage of one run in order, and the summary lines |
 | `src/app/` | command line and `main`: options, logging, then `scan_project` |
 | `tests/` | doctest unit tests of the core library; `cli_test.cmake` and `data/` for the command-line tests |

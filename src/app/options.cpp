@@ -1,6 +1,6 @@
 #include "app/options.h"
 
-#include "core/text.h"
+#include "core/common/text.h"
 
 #include <CLI/CLI.hpp>
 #include <array>

@@ -14,7 +14,7 @@ namespace deps_filter
 {
 /*
  * groupId:artifactId of a dependency or plugin, with the case written in
- * the pom: what filter rules match (case-sensitively, see filter_rules.h)
+ * the pom: what filter rules match (case-sensitively, see rules/filter_rules.h)
  * and what the report lists. The version is left out on purpose.
  */
 struct Coordinate
@@ -111,7 +111,7 @@ struct ParentReference
 /*
  * What of a pom, besides its declarations, Maven semantics need: its own
  * GAV, its parent and its properties. Read as written; the
- * resolver (pom_resolver.h) puts the poms together.
+ * resolver (maven/pom_resolver.h) puts the poms together.
  */
 struct PomModel
 {

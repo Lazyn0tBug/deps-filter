@@ -1,7 +1,7 @@
 // Writing the report.
 #pragma once
 
-#include "core/types.h"
+#include "core/model/types.h"
 
 #include <filesystem>
 #include <string>

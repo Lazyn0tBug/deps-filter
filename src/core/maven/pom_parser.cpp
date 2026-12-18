@@ -1,6 +1,6 @@
-#include "core/pom_reader.h"
+#include "core/maven/pom_parser.h"
 
-#include "core/text.h"
+#include "core/common/text.h"
 
 #include <algorithm>
 #include <exception>

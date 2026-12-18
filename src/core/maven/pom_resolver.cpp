@@ -1,6 +1,6 @@
-#include "core/pom_resolver.h"
+#include "core/maven/pom_resolver.h"
 
-#include "core/text.h"
+#include "core/common/text.h"
 
 #include <algorithm>
 #include <filesystem>

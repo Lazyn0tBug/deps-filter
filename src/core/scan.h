@@ -1,12 +1,13 @@
 // One run of deps_filter over a source tree, stage by stage.
 #pragma once
 
-#include "core/concurrency.h"
-#include "core/filter_rules.h"
-#include "core/pom_finder.h"
-#include "core/pom_reader.h"
-#include "core/pom_resolver.h"
-#include "core/types.h"
+#include "core/common/concurrency.h"
+#include "core/maven/pom_finder.h"
+#include "core/maven/pom_parser.h"
+#include "core/maven/pom_resolver.h"
+#include "core/model/types.h"
+#include "core/rules/classification.h"
+#include "core/rules/filter_rules.h"
 
 #include <cstddef>
 #include <filesystem>
